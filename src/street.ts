@@ -156,10 +156,32 @@ export function street() {
       ball(n, i, 0, 0, 2, 1.7 - i * i * 0.8, 1, milk);
     return n;
   });
+  for (const x of [-8.5, 8.5]) {
+    box(p, x, 2, 3, 5, 4, 2, "#ffceae");
+    box(p, x, 1.8, 1.95, 4, 2, 0.1, pine);
+    box(p, x, 3, 1.85, 4.7, 0.4, 0.6, milk);
+    pot(p, x * 0.6, 1.43, -2, 0.1, 2.86, pine);
+    ball(p, x * 0.6, 3, -2, 0.44, 0.6, 0.44, milk);
+    pot(p, x * 0.6, 3.38, -2, 0.12, 0.22, pine, 5);
+  }
+  const shutter = node(p, 0, 3, -0.76);
+  for (let i = 0; i < 12; i++)
+    box(
+      shutter,
+      0,
+      -0.12 - i * 0.24,
+      0,
+      2.12,
+      0.234,
+      0.13,
+      i % 2 ? mint : pine,
+    );
   pack(p);
   return {
     p,
+    shutter,
     tick(t: number) {
+      shutter.scaling.y = Math.max(0.001, shutter.scaling.y * 0.86);
       dog.position.y = 0.03 * Math.sin(3 * t);
       tail.rotation.z = Math.sin(8 * t) * 0.45;
       clouds.forEach((c, i) => (c.position.x += 0.001 * Math.sin(t * 0.4 + i)));

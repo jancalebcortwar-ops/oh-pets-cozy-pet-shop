@@ -262,3 +262,251 @@ aside {
     font-size: 1.9vw;
   }
 }
+
+main {
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width: auto;
+  height: auto;
+}
+article {
+  max-height: 90vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  animation: rise 0.24s;
+}
+article.wide {
+  width: 46rem;
+  padding: 1rem 1.4rem;
+}
+button {
+  min-height: 2.67rem;
+  font-size: 1.07rem;
+  padding: 0.45rem 0.91rem;
+}
+.title {
+  top: 10%;
+}
+.title section {
+  position: static;
+  background: none;
+}
+.title button {
+  padding: 0.48rem 0.4rem;
+}
+.title #settings {
+  font-size: 1rem;
+  width: 11rem;
+}
+.title h2 {
+  margin-bottom: 1.2rem;
+}
+header,
+footer,
+.bar {
+  gap: 0.48rem;
+}
+header .chip {
+  white-space: nowrap;
+}
+.space {
+  flex: 1;
+}
+.actions {
+  position: absolute;
+  right: 2%;
+  top: 4.15rem;
+  display: grid;
+  gap: 0.55rem;
+  justify-items: end;
+}
+.guide,
+output,
+#combo {
+  padding: 0.38rem 0.95rem;
+  background: #493131ea;
+  color: white;
+  border-radius: 2rem;
+  box-shadow: 0 0.17rem 0.4rem #68302122;
+}
+.guide,
+output {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.guide {
+  bottom: 4.2rem;
+}
+output {
+  top: 4.36rem;
+  background: #245e55;
+  z-index: 5;
+  animation: float 0.4s;
+}
+#combo {
+  background: #fcba3f;
+  color: var(--brown);
+  box-shadow: 0 0 1rem #ffe169;
+  animation: rise 0.25s;
+}
+#combo:empty {
+  display: none;
+}
+.catalog {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  overflow-x: auto;
+  padding: 0.53rem 1rem 0.85rem;
+  gap: 0.64rem;
+  background: #72463388;
+  pointer-events: auto;
+  touch-action: pan-x;
+}
+.catalog button {
+  min-width: 10.8rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.08rem;
+  border-radius: 1rem;
+  touch-action: pan-x;
+}
+.catalog svg,
+.ware svg {
+  width: 3.2rem;
+}
+.catalog small {
+  margin: 0;
+}
+.wide .bar,
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.46rem;
+}
+article .bar button,
+article .row button {
+  width: auto;
+  margin: 0;
+}
+article > .bar {
+  position: sticky;
+  top: -1rem;
+  background: var(--cream);
+  padding: 0.65rem 0;
+  z-index: 2;
+}
+.wares,
+.report {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+.ware {
+  background: #ffebce;
+  border-radius: 1rem;
+  padding: 0.72rem;
+  font-size: 0.93rem;
+  text-align: left;
+}
+.ware svg {
+  float: left;
+  margin-right: 0.4rem;
+}
+.ware .bar {
+  margin-top: 0.63rem;
+}
+.drawer {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 0.6rem;
+  left: 5%;
+  width: 90%;
+  background: #ffedcf;
+  padding: 0.8rem 1.3rem;
+  border: 0.18rem solid var(--brown);
+  border-radius: 1.3rem;
+  animation: rise 0.32s;
+}
+.notes {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.58rem;
+  margin: 0.4rem 0;
+}
+.coin,
+.bill {
+  border-radius: 0.5rem;
+  background: #81c7b0;
+  color: #423933;
+  border: 0.23rem double #307462;
+}
+.coin {
+  border-radius: 3rem;
+  background: #ffd779;
+  border-color: #ba8331;
+}
+.strip {
+  overflow: auto;
+  white-space: nowrap;
+  padding: 0.6rem;
+  color: pine;
+}
+.loading {
+  margin: 42vh auto;
+  text-align: center;
+  animation: breathe 0.7s infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.32;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(2rem);
+    opacity: 0.2;
+  }
+}
+@keyframes float {
+  from {
+    transform: translate(-50%, 1rem);
+    opacity: 0.3;
+  }
+}
+@media (max-height: 470px) {
+  :root {
+    font-size: min(3.15vh, 1.95vw);
+  }
+  .chip {
+    padding: 0.38rem 0.66rem;
+  }
+  button {
+    min-height: 2.95rem;
+  }
+  .title {
+    top: 7%;
+  }
+  .title button {
+    font-size: 1.22rem;
+  }
+}
+
+.spark {
+  position: fixed;
+  pointer-events: none;
+  left: 50%;
+  top: 46%;
+  background: #ffd84c;
+  border: 2px solid #fff2ba;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #ffd747;
+  width: 1rem;
+  height: 1rem;
+}

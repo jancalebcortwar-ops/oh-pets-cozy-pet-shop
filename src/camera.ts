@@ -1,0 +1,106 @@
+import { cam, scene, canvas, V, engine } from "./art";
+export const clamp = (v: number, a: number, b: number) =>
+  Math.min(b, Math.max(a, v));
+export const home = () => ({ x: 0, y: 0, z: 1 });
+export function controls(
+  view: () => ReturnType<typeof home>,
+  enabled: () => boolean,
+  save: () => void,
+  tap: (x: number, y: number) => void,
+  drag: (x: number, y: number) => boolean,
+  stop: () => void,
+  hold: (x: number, y: number) => void,
+) {
+  const fingers = new Map<number, [number, number]>();
+  let moved = false,
+    sx = 0,
+    sy = 0;
+  const gap = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  };
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    sx = e.clientX;
+    sy = e.clientY;
+    fingers.set(e.pointerId, [sx, sy]);
+    moved = fingers.size > 1;
+    if (moved) stop();
+    else hold(sx, sy);
+  };
+  canvas.onpointermove = (e) => {
+    const a = fingers.get(e.pointerId);
+    if (!a) return;
+    const x = e.clientX,
+      y = e.clientY,
+      b = fingers.size === 2 ? gap() : 0;
+    fingers.set(e.pointerId, [x, y]);
+    if (!moved && Math.hypot(sx - x, sy - y) < 7) return;
+    moved = true;
+    stop();
+    if (!enabled()) return;
+    const v = view();
+    if (b) v.z = clamp((v.z * gap()) / b, 0.82, 1.64);
+    else if (fingers.size === 1 && !drag(x, y)) {
+      v.x = clamp(v.x - ((x - a[0]) * 8) / innerHeight / v.z, -3, 3);
+      v.y = clamp(v.y + ((y - a[1]) * 7) / innerHeight / v.z, -1.75, 1.5);
+    }
+  };
+  canvas.onpointerup = (e) => {
+    if (!fingers.delete(e.pointerId)) return;
+    stop();
+    if (!moved) tap(e.clientX, e.clientY);
+    else save();
+  };
+  canvas.onpointercancel = () => {
+    fingers.clear();
+    stop();
+  };
+  window.addEventListener("blur", () => {
+    fingers.clear();
+    stop();
+  });
+  canvas.onwheel = (e) => {
+    if (enabled()) {
+      const v = view();
+      v.z = clamp(v.z - e.deltaY * 0.001, 0.82, 1.64);
+      save();
+    }
+  };
+}
+export function frame(
+  mode: string,
+  v: ReturnType<typeof home>,
+  dt: number,
+  t: number,
+) {
+  const aspect = engine.getAspectRatio(cam);
+  const outside = mode === "menu" || mode === "day";
+  const pos = outside
+    ? new V(-4.8 + 0.15 * Math.sin(t * 0.35), 3.2, -12)
+    : mode === "till"
+      ? new V(0, 2.75, -3.45)
+      : mode === "stock"
+        ? new V(0, 1.95, -4.65)
+        : new V(v.x, 5.95 + v.y, -10.7);
+  const target = outside
+    ? new V(-2.85, 2.64, 0)
+    : mode === "till"
+      ? new V(0, 1.28, -0.16)
+      : mode === "stock"
+        ? new V(0, 1.38, 0)
+        : new V(v.x, 0.87 + v.y, 0);
+  const f = outside
+    ? 0.69
+    : mode === "stock"
+      ? 0.77
+      : mode === "till"
+        ? 0.81
+        : 0.71 / v.z;
+  const k = 1 - Math.exp(-dt * 10);
+  cam.position.copyFrom(V.Lerp(cam.position, pos, k));
+  cam.setTarget(V.Lerp(cam.getTarget().clone(), target, k));
+  cam.fov +=
+    (Math.max(f, 2 * Math.atan((Math.tan(f / 2) * 1.7) / aspect)) - cam.fov) *
+    k;
+}
