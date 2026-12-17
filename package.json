@@ -1,0 +1,30 @@
+{
+  "name": "oh-pets-cozy-pet-shop",
+  "version": "1.0.0",
+  "description": "A cozy 3D pet shop simulator for mobile using Babylon.js.",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "smoke": "node tests/browser/day.mjs",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jancalebcortwar-ops/oh-pets-cozy-pet-shop.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
