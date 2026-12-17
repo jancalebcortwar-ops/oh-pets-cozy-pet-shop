@@ -198,11 +198,11 @@ export function label(
   const b = CreatePlane("", { width: w, height: h }, scene);
   b.parent = p;
   b.position.set(x, y, z);
-  b.material = texture(s + color, 512, 128, (c) => {
-    c.font = "700 96px Fredoka, sans-serif";
+  b.material = texture(s + color, 256, 64, (c) => {
+    c.font = "700 48px Fredoka, sans-serif";
     c.textAlign = "center";
     c.fillStyle = color;
-    c.fillText(s, 256, 98, 490);
+    c.fillText(s, 128, 49, 245);
   });
   return b;
 }
@@ -229,6 +229,35 @@ export function paw(
 }
 export function bag(p: N, x: number, y: number, z: number, i: number) {
   const c = goods[i].color;
+  const shape = goods[i].shape;
+  if (shape === "ball" || shape === "bowl") {
+    if (shape === "ball") ball(p, x, y + 0.22, z, 0.4, 0.4, 0.4, c);
+    else pot(p, x, y + 0.13, z, 0.41, 0.24, c, 0.75);
+    paw(p, x, y + 0.18, z - 0.2, 0.16, milk);
+    return;
+  }
+  if (shape === "can" || shape === "bottle") {
+    const h = shape === "can" ? 0.34 : 0.49;
+    pot(p, x, y + h / 2, z, 0.33, h, c);
+    pot(p, x, y + h, z, shape === "can" ? 0.35 : 0.18, 0.08, milk);
+    paw(p, x, y + h * 0.6, z - 0.17, 0.2, milk);
+    label(p, x, y + 0.09, z - 0.18, 0.28, 0.08, goods[i].name);
+    return;
+  }
+  if (shape === "box") {
+    box(p, x, y + 0.29, z, 0.39, 0.56, 0.32, c);
+    box(p, x, y + 0.53, z, 0.4, 0.06, 0.33, milk);
+    paw(p, x, y + 0.35, z - 0.17, 0.29, milk);
+    label(p, x, y + 0.12, z - 0.17, 0.36, 0.1, goods[i].name);
+    return;
+  }
+  if (shape === "pouch") {
+    box(p, x, y + 0.2, z, 0.38, 0.4, 0.15, c);
+    box(p, x, y + 0.39, z, 0.41, 0.04, 0.16, milk);
+    paw(p, x, y + 0.25, z - 0.08, 0.22, milk);
+    label(p, x, y + 0.08, z - 0.08, 0.36, 0.1, goods[i].name);
+    return;
+  }
   box(p, x, y + 0.29, z, 0.39, 0.56, 0.23, c);
   box(p, x, y + 0.57, z, 0.42, 0.055, 0.19, milk);
   box(p, x, y + 0.07, z, 0.4, 0.07, 0.24, milk);
@@ -279,6 +308,12 @@ export function person(p: N, id: number) {
       hair,
     ).rotation.z = 0.42;
   const limbs: N[] = [];
+  if (id % 3 === 2)
+    for (const side of [-1, 1]) {
+      ball(body, side * 0.44, 1.94, 0.19, 0.5, 0.5, 0.51, hair);
+      ball(body, side * 0.41, 1.98, -0.08, 0.22, 0.14, 0.12, pink);
+    }
+  paw(body, 0, 0.78, -0.27, 0.21, milk);
   for (const i of [-1, 1]) {
     ball(body, i * 0.49, 1.39, 0, 0.19, 0.24, 0.18, skin);
     ball(body, i * 0.19, 1.45, -0.42, 0.085, 0.135, 0.067, ink);
