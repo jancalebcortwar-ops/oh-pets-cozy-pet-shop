@@ -1,5 +1,6 @@
 export const settings = {
   difficulty: "Cozy",
+  reducedEffects: "Off",
   quality: "Medium",
   battery: "Off",
   music: 20,
@@ -14,6 +15,7 @@ try {
 } catch {}
 const options = {
   difficulty: ["Cozy", "Realistic", "Challenge"],
+  reducedEffects: ["Off", "On"],
   quality: ["Low", "Medium", "High"],
   battery: ["Off", "On"],
   window: [1.5, 2, 3, 1],

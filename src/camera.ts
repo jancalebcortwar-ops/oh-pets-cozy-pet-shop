@@ -74,6 +74,7 @@ export function frame(
   dt: number,
   t: number,
 ) {
+  if (mode === "packing") mode = "till";
   const aspect = engine.getAspectRatio(cam);
   const outside = mode === "menu" || mode === "day";
   const pos = outside

@@ -1,3 +1,4 @@
+import { deliveryStep } from "../src/game.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -63,6 +64,7 @@ test("charge wholesale once, partial transfer, capacity, reverse, mixed SKU and 
     ),
   );
   assert.equal(g.cash, cash - 96000);
+  for (let j = 0; j < 400; j++) deliveryStep(g, 0.1, () => {});
   for (let j = 0; j < 3; j++) assert.ok(transfer(g, f, 0, 0));
   assert.equal(g.boxes[0].n, 3);
   assert.equal(transfer(g, f, 0, 0), false);
@@ -186,6 +188,7 @@ test("empty box removal, reverse transfer and stockroom exclusions", () => {
       goods.map((_, i) => Number(i === 0)),
     ),
   );
+  for (let j = 0; j < 400; j++) deliveryStep(g, 0.1, () => {});
   for (let k = 0; k < 6; k++) assert.ok(transfer(g, rack, k % 3, 0));
   assert.equal(g.boxes.length, 0);
   assert.deepEqual(pick(g, rack, 0), []);

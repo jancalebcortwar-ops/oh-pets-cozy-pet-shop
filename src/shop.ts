@@ -191,6 +191,13 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
     const { desk } = counter(n);
     desk.scaling.set(0.406 + (f.type - 12) * 0.022, 0.83, 0.82);
     desk.rotation.y = Math.PI;
+  } else if (kind(f) === "Pack") {
+    box(n, 0, 0.45, 0, 1.45, 0.9, 0.95, mint);
+    box(n, 0, 0.96, 0, 1.55, 0.13, 1, wood);
+    label(n, 0, 0.55, -0.51, 1.3, 0.32, "Packing", pine);
+    const a = node(n, 0, 1.04, 0);
+    a.scaling.setAll(0.68);
+    crate(a, 0, 0);
   } else if (f.type === 16) plant(n, 0, 0);
   else if (f.type === 17) {
     pot(n, 0, 0.016, 0, 1.48, 0.03, pink);
@@ -210,7 +217,8 @@ export function crate(p: N, i: number, count: number, open = false) {
     box(p, 0, 0.31, j * 0.48, 1.34, 0.62, 0.06, "#db955b");
   }
   box(p, 0, 0.31, -0.52, 1.16, 0.42, 0.03, milk);
-  label(p, 0, 0.31, -0.54, 1.06, 0.27, a.name);
+  label(p, 0, 0.39, -0.54, 1.06, 0.2, a.name);
+  label(p, 0, 0.2, -0.54, 0.91, 0.17, a.cat + " ×" + count, pine);
   const lid = node(p, 0, 0.64, 0.5);
   box(lid, 0, 0, -0.5, 1.36, 0.07, 1.04, "#efb878");
   box(lid, 0, 0.045, -0.5, 0.32, 0.02, 1.05, a.color);
@@ -245,13 +253,16 @@ export function storeView(p: N) {
         old?.n.dispose();
         live.set(i, { stamp, n: furniture(floor, f, g, "f" + i) });
       });
-      const next = JSON.stringify(g.boxes.slice(0, 4));
+      const ground = g.boxes
+        .map((b, i) => ({ b, i }))
+        .filter((v) => !v.b.basement);
+      const next = JSON.stringify(ground);
       if (next === manifest) return;
       manifest = next;
       deliveries.dispose();
       deliveries = node(floor);
-      g.boxes.slice(0, 4).forEach((b, i) => {
-        const n = node(deliveries, -5.98, 0.02, 1.8 - i * 1.22, "b" + i);
+      ground.forEach(({ b, i }, slot) => {
+        const n = node(deliveries, -5.98, 0.02, 2.28 - slot * 1.12, "b" + i);
         n.scaling.setAll(0.69);
         crate(n, b.sku, b.n);
         pack(n);

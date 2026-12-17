@@ -1,3 +1,9 @@
+import { packing } from "./packing";
+import { upgrade, collect, seal, list, packItem, courierStep } from "./orders";
+import { depot } from "./depot";
+import { deliveryStep, relocate, groundLimit } from "./game";
+import { feedback } from "./feedback";
+import { review } from "./demand";
 import "@fontsource/fredoka/latin-600.css";
 import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
@@ -42,7 +48,7 @@ import { sound, settings, configure } from "./sound";
 import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
-  key = "ohpets.v3";
+  key = "ohpets.v4";
 const read = (k: string) => {
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
@@ -51,7 +57,9 @@ const read = (k: string) => {
   }
 };
 const legacy = read("ohpets.v1");
-let saved: Game | null = read(key) ?? (legacy ? migrate(legacy) : null),
+let saved: Game | null =
+    read(key) ??
+    upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
   g = saved ?? fresh("Pawberry Pets");
 let mode = "menu",
   modal = "",
@@ -93,6 +101,7 @@ function say(s: string) {
 toast.hidden = true;
 let lastLevel = level(g);
 function burst() {
+  if (settings.reducedEffects === "On") return;
   if (settings.quality === "Low" || settings.battery === "On") return;
   for (let i = 0; i < 10; i++) {
     const coin = document.createElement("i");
@@ -119,7 +128,11 @@ function burst() {
 function save() {
   if (mode === "menu") return;
   if (level(g) > lastLevel) {
-    say("Level " + level(g) + " · New rewards!");
+    say(
+      lastLevel < 10 && level(g) >= 10
+        ? "Phone orders unlocked · Packing bench available"
+        : "Level " + level(g) + " · New rewards!",
+    );
     sound(990, 0.4);
     burst();
     lastLevel = level(g);
@@ -138,6 +151,8 @@ await Promise.all(
 );
 const streetView = street(),
   room = shop(),
+  bench = packing(room.p),
+  storage = depot(room.p),
   view = storeView(room.p),
   till = checkout();
 const guests = life(
@@ -173,7 +188,19 @@ const stocked = () =>
 function stop() {
   hold = false;
 }
+let selected = 0;
+const camera = () => (mode === "basement" ? g.lowerCamera : g.camera);
+function eta() {
+  const d = g.pending[0];
+  return d
+    ? (g.pending.length > 1 ? g.pending.length + " orders · " : "") +
+        (d.remaining
+          ? "Delivery · " + Math.ceil(d.remaining) + "s"
+          : "Delivery " + d.done + "/" + d.skus.length)
+    : "";
+}
 function refresh() {
+  if (mode === "basement") storage.rebuild(g);
   view.rebuild(g, editing);
   dirty = false;
 }
@@ -184,9 +211,14 @@ function switchTo(next: string) {
   mode = next;
   const outside = ["menu", "day"].includes(mode);
   streetView.p.setEnabled(outside);
-  room.p.setEnabled(!outside && !["stock", "till"].includes(mode));
+  storage.p.setEnabled(mode === "basement");
+  room.p.setEnabled(
+    !outside && !["stock", "till", "basement", "packing"].includes(mode),
+  );
   view.stock.setEnabled(mode === "stock");
   till.p.setEnabled(mode === "till");
+  bench.p.setEnabled(mode === "packing");
+  if (mode === "packing" && g.phone) bench.show(g.phone);
   grid?.dispose();
   grid = undefined;
   ghost?.dispose();
@@ -210,7 +242,7 @@ function switchTo(next: string) {
         ).visibility = 0.38;
     pack(grid);
   }
-  if (mode === "shop" || mode === "edit") refresh();
+  if (["shop", "basement", "edit"].includes(mode)) refresh();
   if (mode === "till") {
     front = guests.ready(g) ? g.queue[0] : undefined;
     till.refresh(front);
@@ -219,7 +251,7 @@ function switchTo(next: string) {
     focus(true);
     say("Hold a row to transfer one at a time");
   }
-  if (prevMode !== mode) {
+  if (prevMode !== mode && settings.reducedEffects !== "On") {
     canvas.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 370 });
     prevMode = mode;
   }
@@ -228,6 +260,7 @@ function switchTo(next: string) {
 }
 function start(game: Game) {
   g = game;
+  collecting = !!g.phone?.accepted;
   for (const q of g.queue) {
     q.streak = 0;
     q.last = -10;
@@ -247,6 +280,7 @@ function focus(open = false) {
 }
 function stockAt(i: number, fromBox: boolean) {
   if (!shelves().length) return say("Buy a shelf in Edit first");
+  collectRow = false;
   if (fromBox) carton = i;
   carton = clamp(carton, 0, Math.max(0, g.boxes.length - 1));
   const a = g.boxes[carton];
@@ -262,7 +296,7 @@ function preview() {
   ghost?.dispose();
   if (!draft) return;
   const fs = g.fixtures.filter((_, i) => i !== editing);
-  ok = valid([...fs, draft]);
+  ok = !(draft.x === -3 && draft.z === 2) && valid([...fs, draft]);
   ghost = furniture(room.p, draft, g, "preview");
   const c = ok ? "#48e399" : "#fb514f";
   box(
@@ -307,7 +341,7 @@ function which(x: number, y: number) {
       !m.name.includes("flying"),
   );
   let a = hit?.pickedMesh as import("@babylonjs/core/node").Node | null;
-  const pattern = mode === "stock" ? /^row\d+$/ : /^(f|b|item)\d+$/;
+  const pattern = mode === "stock" ? /^row\d+$/ : /^(f|b|item|parcel)\d+$/;
   while (a && !pattern.test(a.name)) a = a.parent;
   return a?.name || "";
 }
@@ -325,10 +359,22 @@ function drag(x: number, y: number) {
   }
   return true;
 }
+let collecting = false,
+  station = 0,
+  collectRow = false;
 function tap(x: number, y: number) {
   if (modal || drag(x, y)) return;
   const id = which(x, y),
     i = Number(id.replace(/\D/g, ""));
+  if (mode === "packing" && id.startsWith("parcel")) {
+    if (packItem(g, i)) {
+      bench.toss(i);
+      sound(520);
+      save();
+      draw();
+    }
+    return;
+  }
   if (
     mode === "till" &&
     front &&
@@ -344,16 +390,46 @@ function tap(x: number, y: number) {
     save();
     draw();
   } else if (id.startsWith("f") && mode === "edit") select(g.fixtures[i], i);
-  else if (mode === "shop" && id.startsWith("b")) stockAt(i, true);
+  else if (mode === "basement" && id.startsWith("b")) {
+    selected = i;
+    modal = "inspect";
+    draw();
+  } else if (mode === "shop" && id.startsWith("b")) stockAt(i, true);
   else if (mode === "shop" && id.startsWith("f")) {
     const f = g.fixtures[i];
+    if (kind(f) === "Pack") {
+      if (!g.phone?.accepted) return say("Accept a call in Notebook first");
+      if (g.phone.sealed) return say("Courier on the way");
+      if (g.phone.items.some((a) => a.state === "wanted"))
+        return say("Collect all listed items first");
+      station = i;
+      return switchTo("packing");
+    }
+    if (collecting && g.phone?.accepted && sells(f)) {
+      let part = scene.pick(x, y)?.pickedMesh as
+        import("@babylonjs/core/node").Node | null;
+      while (part && !part.name.startsWith("row")) part = part.parent;
+      if (!part) {
+        shelfId = i;
+        bin = 0;
+        collectRow = true;
+        return switchTo("stock");
+      }
+      if (collect(g, f, Number(part.name.slice(3)))) {
+        dirty = true;
+        save();
+        sound(470);
+        draw();
+      } else say("Tap a listed product on its shelf");
+      return;
+    }
     if (f.bins.length) stockAt(i, false);
     else if (kind(f) === "Till") switchTo("till");
   }
 }
 controls(
-  () => g.camera,
-  () => !modal && ["shop", "edit"].includes(mode),
+  camera,
+  () => !modal && ["shop", "basement", "edit"].includes(mode),
   save,
   tap,
   drag,
@@ -363,6 +439,17 @@ controls(
     const id = which(x, y);
     if (id.startsWith("row")) {
       bin = +id.slice(3);
+      if (collectRow) {
+        if (!collect(g, g.fixtures[shelfId], bin))
+          return say("Choose a requested product");
+        save();
+        sound(470);
+        if (!g.phone?.items.some((a) => a.state === "wanted"))
+          return switchTo("shop");
+        focus();
+        draw();
+        return;
+      }
       hold = true;
       holdTime = 0.19;
       focus();
@@ -396,13 +483,16 @@ function moveItem() {
   draw();
 }
 function hint() {
-  if (g.phase === "Closing") return "Finish the queue at Till";
+  if (g.phase === "Closing")
+    return g.phone?.sealed ? "Waiting for courier" : "Finish the queue at Till";
   if (!g.fixtures.some(sells)) return "Edit · Place your first display shelf";
   if (!desk()) return "Edit · Add a till with two clear spaces in front";
   if (!stocked())
-    return g.boxes.length
-      ? "Tap a box, then hold a shelf row"
-      : "Wholesaler · Order a box of food";
+    return g.pending.length
+      ? "Your order is on its way"
+      : g.boxes.length
+        ? "Tap a box, then hold a shelf row"
+        : "Wholesaler · Order a box of food";
   if (g.phase === "Morning") return "Ready to open · Tap Open shop";
   return guests.ready(g) ? "Till · A shopper is ready" : "";
 }
@@ -457,7 +547,7 @@ function checkoutUI() {
     " · Cash " +
     money(q.amount) +
     (settings.difficulty === "Cozy" ? " · Due " + money(due) : "") +
-    "<b>Selected " +
+    '<b id="selected">Selected ' +
     money(sum(q.change)) +
     '</b></div><div class="notes">' +
     denominations
@@ -473,7 +563,56 @@ function checkoutUI() {
     "</div></div>"
   );
 }
+function updateText(el: Element | null, text: string) {
+  if (el && el.textContent !== text) el.textContent = text;
+}
+function updateCart() {
+  const cost = sum(cart.map((n, i) => n * goods[i].cost * goods[i].size));
+  const button = document.querySelector<HTMLButtonElement>("#checkout")!;
+  updateText(button, "Order " + money(cost));
+  const off = !cost || cost > g.cash;
+  if (button.disabled !== off) button.disabled = off;
+  updateText(document.querySelector("#budget"), money(g.cash));
+  goods.forEach((a, i) => {
+    updateText(document.getElementById("qty" + i), String(cart[i]));
+    updateText(document.getElementById("sell" + i), money(g.prices[i]));
+    updateText(
+      document.getElementById("margin" + i),
+      money(g.prices[i] - a.cost),
+    );
+    updateText(document.getElementById("stock" + i), String(available(g, i)));
+    const plus = document.querySelector<HTMLButtonElement>("#plus" + i)!;
+    if (plus.disabled && level(g) >= a.level) {
+      plus.disabled = false;
+      updateText(plus, "+");
+    }
+  });
+}
+let drawerTicket: Ticket | undefined;
 function draw() {
+  document.body.classList.toggle("reduced", settings.reducedEffects === "On");
+  if (modal === "order" && ui.querySelector("#checkout")) {
+    updateCart();
+    return;
+  }
+  if (
+    mode === "till" &&
+    front?.drawer &&
+    front === drawerTicket &&
+    ui.querySelector(".drawer")
+  ) {
+    updateText(
+      document.querySelector("#selected"),
+      "Selected " + money(sum(front.change)),
+    );
+    updateText(
+      document.querySelector(".strip"),
+      front.change.map(money).join(" + ") ||
+        "Tap denominations to count out change",
+    );
+    return;
+  }
+  drawerTicket = mode === "till" && front?.drawer ? front : undefined;
   let s = "";
   if (mode === "menu")
     s =
@@ -482,7 +621,7 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.3", "light") +
+      B("settings", "Settings · v0.4", "light") +
       "</div>";
   else if (mode === "day")
     s =
@@ -497,7 +636,42 @@ function draw() {
           B("back", "Start Day"),
       ) +
       "</div>";
+  else if (mode === "packing" && g.phone) {
+    const o = g.phone,
+      k = o.items.filter((a) => a.state === "packed").length;
+    s =
+      '<header><div class="chip">' +
+      o.customer +
+      " · " +
+      k +
+      "/" +
+      o.items.length +
+      " packed</div>" +
+      B("back", "Back", "light") +
+      '</header><footer><div class="hint">Tap each item to pack</div>' +
+      B("seal", "Seal package", "", k !== o.items.length || o.sealed) +
+      "</footer>";
+  } else if (mode === "basement")
+    s =
+      "<header>" +
+      B("settings", "Settings", "light") +
+      '<div class="chip">B1 · Stockroom</div><div class="chip cash">' +
+      money(g.cash) +
+      "</div>" +
+      B("center", "◎", "round light") +
+      "</header><footer>" +
+      B("boxes", "Inventory · " + g.boxes.length) +
+      B("order", "Wholesaler", "light") +
+      B("rack", "Rack ₱800", "", g.racks >= 3 || g.cash < 80000) +
+      "</footer>";
   else if (mode === "till") s = checkoutUI();
+  else if (mode === "stock" && collectRow && g.phone)
+    s =
+      '<header><div class="chip">' +
+      list(g.phone) +
+      "</div>" +
+      B("back", "Back") +
+      '</header><footer><div class="hint">Tap a row to collect one item</div></footer>';
   else if (mode === "stock") {
     const f = g.fixtures[shelfId],
       a = g.boxes[carton],
@@ -620,7 +794,34 @@ function draw() {
       "</div>" +
       (h ? '<div class="guide">' + h + "</div>" : "");
   }
-  if (g.phase === "Report" && mode === "shop") s = report();
+  if (g.phase === "Report" && mode === "shop") s = modal ? "" : report();
+  if (["shop", "basement"].includes(mode) && g.phase !== "Report")
+    s +=
+      '<div class="floors">' +
+      B("lift", mode === "shop" ? "G ↓ B1" : "B1 ↑ G", "light") +
+      '</div><span id="eta">' +
+      eta() +
+      "</span>";
+  if (
+    mode === "shop" &&
+    g.phase !== "Report" &&
+    level(g) >= 10 &&
+    g.phone?.accepted &&
+    !g.phone.sealed
+  ) {
+    const need = g.phone.items.some((a) => a.state === "wanted");
+    s +=
+      '<div class="checklist">' +
+      list(g.phone) +
+      (need
+        ? B(
+            "collect",
+            collecting ? "Collecting · tap rows" : "Collect",
+            "light",
+          )
+        : " · Tap the packing bench") +
+      "</div>";
+  }
   if (modal) s += dialog();
   ui.innerHTML = s;
 }
@@ -699,7 +900,13 @@ function report() {
       esc(g.name) +
       '</h3><div class="report">' +
       [
-        ["Guests", l.served],
+        [
+          "Visitors",
+          g.reviews.length +
+            Math.max(0, l.served - g.reviews.filter((a) => a.bought).length),
+        ],
+        ["Purchases", l.served],
+        ["No purchase", g.reviews.filter((a) => !a.bought).length],
         ["Items", sum(l.sold)],
         ["Sales", money(l.sales)],
         ["Grooming", money(l.services)],
@@ -718,13 +925,48 @@ function report() {
         .map(([k, v]) => row(String(k), String(v)))
         .join("") +
       "</div>" +
-      B("next", "Next morning"),
+      B("next", "Next morning") +
+      feedback(
+        g,
+        { day: g.day, log: g.log, cash: g.cash, reviews: g.reviews },
+        money,
+      ),
     true,
   );
 }
 
 function dialog() {
   const back = B("resume", "Back", "light");
+  if (modal === "history")
+    return panel(
+      back +
+        "<h3>Daily reports</h3>" +
+        g.history
+          .slice()
+          .reverse()
+          .map(
+            (s) =>
+              "<details><summary>Day " +
+              s.day +
+              " · Sales " +
+              money(s.log.sales) +
+              " · Net " +
+              money(net(s.log)) +
+              "</summary><p>Wages " +
+              money(s.log.wages) +
+              " · Tips " +
+              money(s.log.tips) +
+              " · Sold " +
+              sum(s.log.sold) +
+              " · Balance " +
+              money(s.cash) +
+              "</p>" +
+              feedback(g, s, money) +
+              "</details>",
+          )
+          .join(""),
+      true,
+    );
   if (modal === "name")
     return panel(
       '<h3>Name your shop</h3><input id="name" maxlength="22" value="Pawberry Pets"><p>' +
@@ -739,28 +981,66 @@ function dialog() {
     return panel(
       "<h3>Settings</h3>" +
         Object.entries(settings)
-          .map(([k, v]) => row(k, B("opt-" + k, String(v), "light")))
+          .map(([k, v]) =>
+            row(
+              k === "reducedEffects" ? "Reduced Effects" : k,
+              B("opt-" + k, String(v), "light"),
+            ),
+          )
           .join("") +
         (document.fullscreenEnabled ? B("full", "Toggle fullscreen") : "") +
         (mode !== "menu" ? B("home", "Save & return to menu", "light") : "") +
         back,
     );
+  if (modal === "inspect") {
+    const b = g.boxes[selected];
+    if (!b) return panel(back);
+    const a = goods[b.sku];
+    return panel(
+      "<h3>" +
+        a.name +
+        "</h3>" +
+        thumb(b.sku, true) +
+        " " +
+        a.cat +
+        " × " +
+        b.n +
+        B("transfer" + selected, b.basement ? "Send to G" : "Send to B1") +
+        B("first" + selected, "Move to front", "light") +
+        back,
+    );
+  }
   if (modal === "boxes")
     return panel(
-      "<h3>Deliveries</h3>" +
+      '<div class="bar">' +
+        back +
+        B("sort", "Sort by category") +
+        "</div>" +
         g.boxes
-          .map((b, i) =>
-            B("load" + i, goods[b.sku].name + " × " + b.n, "light"),
+          .map(
+            (b, i) =>
+              '<div class="row">' +
+              thumb(b.sku, true) +
+              "<span>" +
+              (b.basement ? "B1" : "G") +
+              " · " +
+              goods[b.sku].name +
+              " × " +
+              b.n +
+              "</span>" +
+              B("transfer" + i, b.basement ? "To G" : "To B1", "light") +
+              B("load" + i, "Stock") +
+              "</div>",
           )
-          .join("") +
-        back,
+          .join(""),
+      true,
     );
   if (modal === "order") {
     const cost = sum(cart.map((n, i) => n * goods[i].cost * 6));
     return panel(
       '<div class="bar">' +
         back +
-        "<b>" +
+        '<b id="budget">' +
         money(g.cash) +
         "</b>" +
         B("checkout", "Order " + money(cost), "", !cost || cost > g.cash) +
@@ -775,18 +1055,34 @@ function dialog() {
               "</b> · " +
               a.cat +
               " · " +
+              '<span id="stock' +
+              i +
+              '">' +
               available(g, i) +
+              "</span>" +
               " in stock<br>Cost " +
               money(a.cost) +
               " × 6 · Suggested " +
               money(a.price) +
               "<br>Sell " +
+              '<span id="sell' +
+              i +
+              '">' +
               money(g.prices[i]) +
+              "</span>" +
               " · Margin " +
+              '<span id="margin' +
+              i +
+              '">' +
               money(g.prices[i] - a.cost) +
+              "</span>" +
               '<div class="bar">' +
               B("minus" + i, "−", "light") +
+              '<span id="qty' +
+              i +
+              '">' +
               cart[i] +
+              "</span>" +
               B(
                 "plus" + i,
                 level(g) < a.level ? "Lv " + a.level : "+",
@@ -801,7 +1097,12 @@ function dialog() {
       true,
     );
   }
-  return panel(office(g, modal, B, money, esc) + back, true);
+  return panel(
+    (modal === "book" ? B("history", "Feedback history", "light") : "") +
+      office(g, modal, B, money, esc) +
+      back,
+    true,
+  );
 }
 function settle(q: Ticket, auto = false) {
   const r = pay(g, q, settings.difficulty === "Challenge", auto);
@@ -814,6 +1115,8 @@ function settle(q: Ticket, auto = false) {
     save();
     return;
   }
+  const visit = g.trips.find((v) => v.who === q.who);
+  if (visit) review(g, visit, q);
   front = undefined;
   till.paid();
   burst();
@@ -855,7 +1158,24 @@ ui.onclick = (e) => {
   const i = Number(id.replace(/\D/g, "")),
     q = front,
     scroll = ui.querySelector("article")?.scrollTop ?? 0;
-  if (id.startsWith("opt-")) {
+  if (id.startsWith("transfer") || id.startsWith("first") || id === "sort") {
+    if (id.startsWith("transfer")) {
+      if (!relocate(g, i))
+        return say("Ground staging full · Send a box down first");
+    } else if (id === "sort")
+      g.boxes.sort((a, b) => goods[a.sku].cat.localeCompare(goods[b.sku].cat));
+    else g.boxes.unshift(...g.boxes.splice(i, 1));
+    if (modal === "inspect") modal = "";
+    refresh();
+  } else if (id.startsWith("suggest")) {
+    modal = "order";
+    draw();
+    document
+      .querySelector("#plus" + i)
+      ?.closest(".ware")
+      ?.scrollIntoView({ block: "center" });
+    return;
+  } else if (id.startsWith("opt-")) {
     configure(id.slice(4));
     resize();
   } else if (id.startsWith("buy"))
@@ -881,6 +1201,24 @@ ui.onclick = (e) => {
     sound(730);
   } else
     switch (id) {
+      case "accept":
+        if (level(g) >= 10 && g.phone) {
+          g.phone.accepted = true;
+          collecting = true;
+          modal = "";
+        }
+        break;
+      case "collect":
+        collecting = !collecting;
+        break;
+      case "seal":
+        if (seal(g, g.fixtures[station])) {
+          sound(655);
+          say("Package sealed · Courier on the way");
+          save();
+          draw();
+        }
+        return;
       case "new":
         modal = "name";
         break;
@@ -910,10 +1248,20 @@ ui.onclick = (e) => {
       case "back":
       case "cancel":
         return switchTo(id === "back" ? "shop" : "edit");
+      case "lift":
+        return switchTo(mode === "basement" ? "shop" : "basement");
+      case "rack":
+        if (g.racks < 3 && g.cash >= 80000) {
+          g.racks++;
+          g.cash -= 80000;
+          refresh();
+        }
+        break;
       case "center":
-        g.camera = home();
+        Object.assign(camera(), home());
         break;
       case "order":
+      case "history":
       case "book":
       case "staff":
       case "settings":
@@ -925,12 +1273,12 @@ ui.onclick = (e) => {
           cart.fill(0);
           modal = "";
           refresh();
-          view.deliver();
-          say("Delivery arrived · Tap a carton");
+          say("Order confirmed · Delivery in 15 seconds");
           sound(520);
         }
         break;
       case "edit":
+        if (g.phone?.sealed) return say("Wait for the courier");
         if (g.phase === "Morning") return switchTo("edit");
         return;
       case "rotate":
@@ -954,12 +1302,13 @@ ui.onclick = (e) => {
         return;
       case "toggle":
         if (g.phase === "Morning") {
-          if (!desk() || !stocked()) return say(hint());
+          if (!desk() || !g.fixtures.some(sells)) return say(hint());
           g.phase = "Open";
           sound(740, 0.4);
         } else if (g.phase === "Open") g.phase = "Closing";
         break;
       case "next":
+        if (g.phase !== "Report") return;
         tomorrow(g);
         wages(g);
         return start(g);
@@ -1017,13 +1366,14 @@ ui.onclick = (e) => {
   save();
   draw();
   const a = ui.querySelector("article");
-  if (a) a.scrollTop = scroll;
+  if (a && a.scrollTop !== scroll) a.scrollTop = scroll;
 };
 let last = 0,
   autosave = 0,
   staffTime = 0;
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
+  last = 0;
   stop();
   save();
 });
@@ -1034,12 +1384,13 @@ engine.runRenderLoop(() => {
   const now = performance.now() / 1000;
   if (document.hidden || (settings.battery === "On" && now - last < 0.04))
     return;
-  const dt = Math.min(0.14, now - last);
+  const real = last ? now - last : 0;
+  const dt = Math.min(0.14, real);
   last = now;
   t += dt;
-  frame(mode, g.camera, dt, t);
+  frame(mode, camera(), dt, t);
   if (mode === "menu" || mode === "day") streetView.tick(t);
-  else if (!modal && g.phase !== "Report") {
+  else if ((!modal || modal === "order") && g.phase !== "Report") {
     if (hold && mode === "stock" && (holdTime -= dt) <= 0) {
       holdTime = 0.32;
       moveItem();
@@ -1058,16 +1409,49 @@ engine.runRenderLoop(() => {
       if (u === 1) flying.dispose();
     }
     view.tick(dt);
+    if (
+      deliveryStep(g, real, (s) => {
+        sound(490);
+        say(s);
+      })
+    ) {
+      dirty = true;
+      save();
+      if (!modal && ["shop", "basement"].includes(mode)) draw();
+    }
+    updateText(document.querySelector("#eta"), eta());
+    const unloading = storage.tick(g, t);
     const running = g.phase !== "Morning" && mode !== "stock";
     const near = running && guests.tick(g, dt, t);
-    room.door(g.phase === "Open", near, dt);
+    const pickup = bench.tick(g.phone, dt, t);
+    if (mode === "packing" && g.phone?.sealed && g.phone.progress > 1.4)
+      switchTo("shop");
+    if (courierStep(g, dt)) {
+      say("Courier collected your parcel · +25 XP");
+      save();
+      if (!modal) draw();
+    }
+    room.door(g.phase === "Open", near || unloading || pickup, dt);
     if (running) {
       g.minutes += dt * 1.3;
       const clockNode = document.querySelector("#clock");
       if (clockNode && clockNode.textContent !== clock())
         clockNode.textContent = clock();
-      if (g.phase === "Closing" && guests.empty() && mode === "shop") {
+      if (
+        g.phase === "Closing" &&
+        guests.empty() &&
+        !g.phone?.sealed &&
+        !modal &&
+        mode === "shop"
+      ) {
         closeDay(g);
+        if (g.history.at(-1)?.day !== g.day)
+          g.history.push({
+            day: g.day,
+            log: g.log,
+            reviews: g.reviews,
+            cash: g.cash,
+          });
         save();
         draw();
       }
@@ -1111,7 +1495,7 @@ engine.runRenderLoop(() => {
       const c = document.querySelector<HTMLElement>("#combo");
       if (c && q) {
         const left = Math.max(0, settings.window - (t - q.last));
-        c.textContent =
+        const combo =
           left && q.streak
             ? (q.streak >= 10 ? "Amazing! " : q.streak >= 5 ? "Great! " : "") +
               q.streak +
@@ -1119,9 +1503,13 @@ engine.runRenderLoop(() => {
               left.toFixed(1) +
               "s"
             : "";
+        updateText(c, combo);
       }
     }
-    if (dirty && mode === "shop") refresh();
+    if (dirty && ["shop", "basement"].includes(mode)) {
+      refresh();
+      if (modal === "order") updateCart();
+    }
     if ((autosave += dt) > 5) {
       autosave = 0;
       save();

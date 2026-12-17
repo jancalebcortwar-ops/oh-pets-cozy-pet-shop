@@ -510,3 +510,119 @@ article > .bar {
   width: 1rem;
   height: 1rem;
 }
+.reduced *,
+.reduced *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.drawer,
+.wares,
+.wide > .bar {
+  font-variant-numeric: tabular-nums;
+}
+.drawer .strip {
+  height: 2.8rem;
+  overflow-y: hidden;
+}
+.ware .bar span {
+  width: 2ch;
+  text-align: center;
+}
+#checkout {
+  min-width: 12rem;
+}
+.drawer .notes button:active,
+.wares button:active {
+  transform: none;
+}
+.drawer button,
+.wares button {
+  transition: none;
+}
+
+.speech {
+  pointer-events: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 0.36rem 0.8rem;
+  background: #fff9e9;
+  color: #54362a;
+  border-radius: 1rem 1rem 1rem 0.2rem;
+  box-shadow: 0 0.2rem 0.4rem #522a1d26;
+  opacity: 0;
+  transition: opacity 0.35s;
+  font-size: 0.87rem;
+}
+.speech.on {
+  opacity: 1;
+}
+body:has(section, .drawer) .speech {
+  visibility: hidden;
+}
+.feedback {
+  text-align: left;
+  margin-top: 1rem;
+}
+.feedback h4,
+summary {
+  background: #d5eee2;
+  color: #23594b;
+  padding: 0.6rem;
+  border-radius: 0.8rem;
+  margin: 0.5rem 0;
+}
+.opinion {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+}
+.opinion svg {
+  width: 3rem;
+  flex: none;
+}
+.feedback button {
+  flex: none;
+}
+.feedback .row {
+  gap: 0.5rem;
+}
+.feedback small {
+  margin: 0;
+}
+.floors {
+  position: absolute;
+  right: 2%;
+  top: 47%;
+}
+#eta {
+  position: absolute;
+  bottom: 4.4rem;
+  left: 2%;
+  border-radius: 2rem;
+  padding: 0.32rem 0.8rem;
+  background: #fff4d9;
+}
+#eta:empty {
+  display: none;
+}
+.row > svg {
+  width: 3rem;
+}
+.drawer .row {
+  min-height: 2.6rem;
+}
+.checklist {
+  position: absolute;
+  top: 4rem;
+  left: 2%;
+  background: #fff6dded;
+  border-radius: 1rem;
+  max-width: 17rem;
+  padding: 0.45rem;
+  font-size: 0.85rem;
+}
+.checklist button {
+  margin-top: 0.25rem;
+}

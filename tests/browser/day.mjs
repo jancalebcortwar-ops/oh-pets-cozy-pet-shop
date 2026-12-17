@@ -29,7 +29,7 @@ try {
     await p.tap("#" + id);
   };
   const state = () =>
-    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v3")));
+    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v4")));
   await click("new");
   await click("start");
   await click("back");
@@ -68,13 +68,15 @@ try {
   await touch("touchMove", [335, 300], [565, 300]);
   await touch("touchEnd");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v3")).camera.z > 1,
+    () => JSON.parse(localStorage.getItem("ohpets.v4")).camera.z > 1,
   );
   const camera = (await state()).camera;
   assert.notEqual(camera.x, 0);
   await click("order");
   await click("plus0");
   await click("checkout");
+  assert.equal((await state()).boxes.length, 0);
+  await p.waitForSelector("#boxes", { timeout: 70000 });
   await shot("delivery");
   await click("boxes");
   await click("load0");
@@ -82,7 +84,7 @@ try {
   const hold = async (y, n) => {
     await touch("touchStart", [560, y]);
     await p.waitForFunction(
-      (n) => JSON.parse(localStorage.getItem("ohpets.v3")).log.stocked >= n,
+      (n) => JSON.parse(localStorage.getItem("ohpets.v4")).log.stocked >= n,
       n,
       { timeout: 30000 },
     );
@@ -150,6 +152,7 @@ try {
   }
   await waitFor("#next");
   await shot("report");
+  assert.equal((await state()).history.length, 1);
   await click("next");
   await click("back");
   const before = await state();
@@ -171,7 +174,7 @@ try {
   };
   await p.goto("about:blank");
   await p.addInitScript((old) => {
-    localStorage.removeItem("ohpets.v3");
+    localStorage.removeItem("ohpets.v4");
     localStorage.setItem("ohpets.v1", JSON.stringify(old));
   }, old);
   await p.goto("http://localhost:4186/oh-pets-cozy-pet-shop/");
@@ -194,7 +197,7 @@ try {
   assert.equal((await state()).log.served, 0);
   await click("back");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v3")).log.served > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v4")).log.served > 0,
     null,
     { timeout: 60000 },
   );
