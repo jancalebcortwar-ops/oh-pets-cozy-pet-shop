@@ -20,7 +20,7 @@ try {
   });
   p.on("dialog", (d) => d.accept());
   const read = () =>
-    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v7")));
+    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
   const click = async (id) => {
     console.log(id);
     await p.locator("#" + id).waitFor();
@@ -36,7 +36,7 @@ try {
   g.fixtures = [fixture(0, -1, 2), fixture(12, 2, -1, 2)];
   g.boxes = [{ sku: 0, n: 6, basement: false }];
   await p.addInitScript((g) => {
-    localStorage.setItem("ohpets.v7", JSON.stringify(g));
+    localStorage.setItem("ohpets.v8", JSON.stringify(g));
   }, g);
   await p.goto("http://localhost:4196/oh-pets-cozy-pet-shop/");
   await click("continue");
@@ -82,7 +82,7 @@ try {
   await click("resume");
   await shot("workers");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v7")).log.stocked > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v8")).log.stocked > 0,
     null,
     { timeout: 60000 },
   );
@@ -94,7 +94,7 @@ try {
   state.minutes = 1200;
   state.camera = { x: 2.7, y: 0.45, z: 1.22 };
   await p.evaluate(
-    (state) => localStorage.setItem("ohpets.v7", JSON.stringify(state)),
+    (state) => localStorage.setItem("ohpets.v8", JSON.stringify(state)),
     state,
   );
   await p.close();
@@ -105,13 +105,13 @@ try {
   });
   second.on("pageerror", (e) => errors.push(e));
   await second.addInitScript((state) => {
-    if (!localStorage.getItem("ohpets.v7"))
-      localStorage.setItem("ohpets.v7", JSON.stringify(state));
+    if (!localStorage.getItem("ohpets.v8"))
+      localStorage.setItem("ohpets.v8", JSON.stringify(state));
   }, state);
   await second.goto("http://localhost:4196/oh-pets-cozy-pet-shop/");
   await second.tap("#continue");
   await second.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v7")).staff[0].xp > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v8")).staff[0].xp > 0,
     null,
     { timeout: 60000 },
   );
@@ -120,12 +120,12 @@ try {
   await second.waitForTimeout(500);
   await second.screenshot({ path: "test-results/cashier.jpg" });
   await second.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v7")).log.served === 1,
+    () => JSON.parse(localStorage.getItem("ohpets.v8")).log.served === 1,
     null,
     { timeout: 60000 },
   );
   const end = await second.evaluate(() =>
-    JSON.parse(localStorage.getItem("ohpets.v7")),
+    JSON.parse(localStorage.getItem("ohpets.v8")),
   );
   assert.equal(end.log.sales, state.queue[0].total);
   assert.equal(end.staff[0].xp, 17);

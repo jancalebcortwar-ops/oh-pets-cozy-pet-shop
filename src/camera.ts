@@ -91,7 +91,7 @@ export function frame(
           : outside
             ? new V(-4.45 + 0.2 * Math.sin(t * 0.35), 5.08, -12.3)
             : mode === "till"
-              ? new V(0, 2.75, -3.45)
+              ? new V(0, 2.56, -3.45)
               : mode === "stock"
                 ? new V(0, 1.95, -4.65)
                 : new V(v.x, 5.95 + v.y, -10.7);
@@ -105,7 +105,7 @@ export function frame(
           : outside
             ? new V(-2.39, 2.02, 0)
             : mode === "till"
-              ? new V(0, 1.28, -0.16)
+              ? new V(0, 1.34, -0.16)
               : mode === "stock"
                 ? new V(0, 1.38, 0)
                 : new V(v.x, 0.87 + v.y, 0);
