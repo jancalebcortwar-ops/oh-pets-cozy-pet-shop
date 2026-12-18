@@ -1,4 +1,4 @@
-import { stations, rotateStation } from "./game";
+import {adjust,band,valuations} from "./pricing";import { stations, rotateStation } from "./game";
 import { finishingTasks } from "./office";
 import {
   borrow,
@@ -742,7 +742,7 @@ function updateCart() {
 let drawerTicket: Ticket | undefined;
 function draw() {
   document.body.classList.toggle("reduced", settings.reducedEffects === "On");
-  if (modal === "order" && ui.querySelector("#checkout")) {
+  if(modal==="prices"&&ui.querySelector(".quote"))return; if (modal === "order" && ui.querySelector("#checkout")) {
     updateCart();
     return;
   }
@@ -1011,7 +1011,7 @@ function draw() {
       (mode === "shop"
         ? B("pet", paw + (g.dog ? "Care" : "Adopt"), "light") +
           B("mail", "Mail" + (unread() ? " •" : " "), "light") +
-          B("missions", "Missions", "light")
+          B("missions","Missions","light")+B("prices","Prices","light")
         : "") +
       B("plan", "Plan", "light") +
       B(
@@ -1214,7 +1214,12 @@ function report() {
     true,
   );
 }
+function quote(i:number){
+ const a=goods[i],p=g.prices[i],m=g.market[i],v=band(g,i)
+ return '<div class="quote">'+thumb(i,true)+'<div><b>'+a.name+'</b><br>Market '+money(m)+' · Cost '+money(a.cost)+'<br>Profit '+money(p-a.cost)+'</div>'+B("cut"+i,"−","light",p<=a.cost)+'<b>'+money(p)+'<br>'+Math.round(p*100/m)+'%</b>'+B("raise"+i,"+","light",p>=m*5)+'<strong style="color:'+["#167647","#346696","#af5500","#b83236"][v]+'">'+valuations[v]+'</strong>'+B("auto"+i,g.auto[i]?"Auto ✓":"Auto",g.auto[i]?"":"light")+'</div>'
+}
 function dialog() {
+ if(modal==="prices")return panel('<div class="bar">'+B("resume","Back","light")+'<b>Product prices · Auto +10%</b>'+money(g.cash)+'</div>'+goods.map((_,i)=>licensed(g,i)?'<div id="quote'+i+'">'+quote(i)+'</div>':"").join(""),true)
   if (modal === "staff") return panel(staffPage(), true);
   if (modal === "plan") return panel(plan(), true);
   if (modal === "dress") return wardrobe();
@@ -1542,7 +1547,11 @@ ui.onclick = (e) => {
     if (saved) localStorage.setItem(key + ".backup", JSON.stringify(saved));
     return start(fresh("Pawberry Pets"));
   }
-  if (id === "advance") {
+  if(modal==="prices"&&/^(cut|raise|auto)\d+$/.test(id)&&licensed(g,i)){
+ adjust(g,i,id.startsWith("auto")?0:id.startsWith("raise")?1:-1,goods[i].cost)
+ document.getElementById("quote"+i)!.innerHTML=quote(i);dirty=true;save();return
+ }
+ if(id==="prices")modal="prices";else if (id === "advance") {
     if (
       confirm(
         "Borrow " +
@@ -1729,11 +1738,8 @@ ui.onclick = (e) => {
   else if (id.startsWith("plus")) cart[i] = Math.min(99, cart[i] + 1);
   else if (id.startsWith("minus")) cart[i] = Math.max(0, cart[i] - 1);
   else if (id.startsWith("price")) {
-    const n = Math.round(
-      Number(prompt("Selling price in pesos", String(g.prices[i] / 100))) * 100,
-    );
-    if (n >= goods[i].cost && n <= goods[i].price * 5) g.prices[i] = n;
-    else say("Choose a price from cost to 5× suggested");
+    if(!licensed(g,i))return say("Unlock this license first")
+ modal="prices";draw();document.getElementById("quote"+i)?.scrollIntoView({block:"center"});return
   } else if (id.startsWith("load")) return stockAt(i, true);
   else if (id.startsWith("coin") && q?.drawer) {
     till.drawer.select(i);

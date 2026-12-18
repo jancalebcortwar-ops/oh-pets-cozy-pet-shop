@@ -70,9 +70,9 @@ test("₱1,000 starter can turn a profit without rewards or selling the free til
   const cash = g.cash;
   assert.ok(cash > 100000);
   assert.equal(g.log.cost, 54000);
-  assert.equal(g.log.sales, 96000);
+  assert.equal(g.log.sales, 105600);
   assert.equal(g.log.electricity, 2340);
-  assert.equal(net(g.log), 37160);
+  assert.equal(net(g.log), 46760);
   const a = totals(g.log);
   assert.equal(cash, g.log.opening + a.received - a.spent);
   g = roundtrip(g);
@@ -142,7 +142,7 @@ test("parallel lanes, non-overlapping queues, preserved layout and gated expansi
     assert.ok(pay(g, q, false, true));
     assert.equal(pay(g, q, false, true), undefined);
   }
-  assert.equal(g.log.sales, 35000);
+  assert.equal(g.log.sales, 38500);
 });
 test("partial patches, pet supplies and saved mission rewards are conserved", () => {
   let g = fresh("Mint");

@@ -1,7 +1,7 @@
 import { counters, laneQueue } from "./game";
 import { track, happy } from "./daily";
 import { settings } from "./sound";
-import { sound } from "./sound";
+import {band,reactions} from "./pricing";import { sound } from "./sound";
 import {
   node,
   person,
@@ -263,7 +263,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         const v = a.visit!;
         const items = inspect(g, v, a.shelf!);
         a.q = g.queue.find((q) => q.who === a.id) ?? null;
-        if (items.length) {
+        if(items.length)talk(a,reactions[band(g,items[0])],t);else if(v.list.some(w=>a.shelf!.bins.some(b=>b.n&&b.sku===w.sku&&g.prices[b.sku]>w.limit)))talk(a,"Too expensive!",t);if (items.length) {
           a.product.dispose();
           a.product = node(a.basket);
           bag(a.product, 0, 0, 0, items[0]);

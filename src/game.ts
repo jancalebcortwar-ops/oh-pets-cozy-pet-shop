@@ -1,4 +1,4 @@
-import type { Visit, Review, Summary } from "./demand";
+import {newMarket,adjust,band} from "./pricing.ts";import type { Visit, Review, Summary } from "./demand";
 // All prices and rewards are integer centavos.
 const colors = [
   "#ff9554",
@@ -332,7 +332,7 @@ export function legacyShop(name: string) {
     pending: [] as Delivery[],
     racks: 2,
     lowerCamera: { x: 0, y: 0, z: 1 },
-    prices: goods.map((a) => a.price),
+    market:goods.map(a=>a.price),auto:goods.map(()=>false),prices: goods.map((a) => a.price),
     log: ledger(),
     recent: [] as number[],
     lamps: [true, true],
@@ -358,7 +358,7 @@ export type Game = ReturnType<typeof legacyShop>;
 export function fresh(name: string): Game {
   const g = legacyShop(name);
   g.log.opening = g.cash = 100000;
-  g.revision=8;g.heritage = false;
+  goods.forEach((_,i)=>adjust(g,i,0,0));g.revision=8;g.heritage = false;
   g.licenses = [0];
   g.fixtures.push({ ...fixture(12, 2, -1, 2), free: true });
   return g;
@@ -589,7 +589,7 @@ export function migrate(old: {
 }
 export function tomorrow(g: Game) {
   if (g.phase !== "Report") return;
-  g.day++;
+  g.day++;newMarket(g,goods.map(a=>a.price));
   g.phase = "Morning";
   g.lifetime.served += g.log.served;
   g.lifetime.sold += sum(g.log.sold);
@@ -759,8 +759,7 @@ export function pick(
     .sort((a, b) => Number(b.sku === who) - Number(a.sku === who));
   for (const b of bins) {
     if (!b.n) continue;
-    const ratio = g.prices[b.sku] / goods[b.sku].price;
-    if (ratio > 1.15 + Math.random() * 0.75) continue;
+    if(band(g,b.sku)===3||band(g,b.sku)===2&&Math.random()>.3)continue;
     while (b.n && list.length < count) {
       list.push(b.sku);
       b.n--;
