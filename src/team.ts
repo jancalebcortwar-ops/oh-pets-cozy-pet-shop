@@ -118,7 +118,7 @@ export function license(g: Game, i: number) {
   g.recent.push(...a.ids);
   return true;
 }
-export const rewards = [100, 150, 200, 300, 400, 600, 1000];
+export const rewards = [50,75,100,150,200,300,500];
 export function claim(g: Game, date = new Date().toDateString()) {
   if (g.logins.includes(date) || g.logins.length >= 7) return false;
   g.log.gifts += rewards[g.logins.length] * 100;

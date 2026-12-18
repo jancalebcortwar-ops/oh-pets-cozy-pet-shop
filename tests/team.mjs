@@ -93,6 +93,6 @@ test("calendar streak survives gaps, reload and repeat claims", () => {
   g.day++;
   assert.equal(claim(g, "Mon Jan 05 2026"), false);
   for (let i = 10; i < 16; i++) assert.ok(claim(g, "Jan " + i));
-  assert.equal(g.cash, 1775000);
+  assert.equal(g.cash, 1637500);
   assert.equal(claim(g, "Jan 16"), false);
 });

@@ -64,12 +64,12 @@ try {
   await page.tap("#buy19");
   await page.tap("#cancel");
   await page.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v8")).visits > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).visits > 0,
   );
   await page.reload();
   await page.tap("#continue");
   const [g, legacy, opts] = await page.evaluate(() =>
-    ["ohpets.v8", "ohpets.v7", "ohpets.options8"].map((k) =>
+    ["ohpets.v9", "ohpets.v7", "ohpets.options9"].map((k) =>
       JSON.parse(localStorage.getItem(k)),
     ),
   );

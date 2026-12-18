@@ -29,7 +29,7 @@ try {
     await p.tap("#" + id);
   };
   const state = () =>
-    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
+    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
   await click("new");
   await click("start");
   await click("back");
@@ -39,7 +39,7 @@ try {
   await click("buy19");
   await click("rotate");
   await click("cancel");
-  assert.equal((await state()).cash, 100000);
+  assert.equal((await state()).cash, 200000);
   await click("buy19");
   await shot("place");
   await click("place");
@@ -51,7 +51,7 @@ try {
   await click("rotate");
   await p.touchscreen.tap(592, 239);
   await click("place");
-  assert.equal((await state()).cash, 85000);
+  assert.equal((await state()).cash, 185000);
   assert.equal((await state()).fixtures[1].r, 1);
   await click("back");
   const cdp = await p.context().newCDPSession(p);
@@ -67,7 +67,7 @@ try {
   await touch("touchMove", [335, 300], [565, 300]);
   await touch("touchEnd");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v8")).camera.z > 1,
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).camera.z > 1,
   );
   const camera = (await state()).camera;
   assert.notEqual(camera.x, 0);
@@ -83,13 +83,13 @@ try {
   const hold = async (y, n) => {
     await touch("touchStart", [560, y]);
     await p.waitForFunction(
-      (n) => JSON.parse(localStorage.getItem("ohpets.v8")).log.stocked >= n,
+      (n) => JSON.parse(localStorage.getItem("ohpets.v9")).log.stocked >= n,
       n,
       { timeout: 30000 },
     );
     await touch("touchEnd");
   };
-  assert.equal((await state()).cash, 31000);
+  assert.equal((await state()).cash, 131000);
   await hold(370, 1);
   const partial = (await state()).boxes[0].n;
   await p.waitForTimeout(850);
@@ -98,7 +98,7 @@ try {
   await hold(370, 3);
   await hold(250, 6);
   assert.equal((await state()).boxes.length, 0);
-  assert.equal((await state()).cash, 31000);
+  assert.equal((await state()).cash, 131000);
   await click("back");
   assert.deepEqual((await state()).camera, camera);
   await click("toggle");
@@ -174,7 +174,7 @@ try {
   };
   await p.goto("about:blank");
   await p.addInitScript((old) => {
-    localStorage.removeItem("ohpets.v8");
+    localStorage.removeItem("ohpets.v9");
     localStorage.setItem("ohpets.v1", JSON.stringify(old));
   }, old);
   await p.goto("http://localhost:4186/oh-pets-cozy-pet-shop/");
@@ -198,7 +198,7 @@ try {
   assert.equal((await state()).log.served, 0);
   await click("back");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v8")).log.served > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).log.served > 0,
     null,
     { timeout: 60000 },
   );

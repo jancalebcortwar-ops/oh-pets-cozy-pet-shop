@@ -126,7 +126,7 @@ export function deliveryStep(
     if (before > 5 && d.remaining <= 5 && d.remaining > 0)
       notice("Delivery in 5 seconds");
     if (before > 0 && !d.remaining) {
-      notice("Delivery at the door");
+      g.arrival=true;notice("At the door!");
       changed = true;
     }
   }
@@ -343,7 +343,7 @@ export function legacyShop(name: string) {
     cash: 1500000,
     xp: 0,
     rating: 4,
-    minutes: 480,
+    minutes: 480, dirtIn:180, arrival:false,
     phase: "Morning" as "Morning" | "Open" | "Closing" | "Report",
     camera: { x: 0, y: 0, z: 1 },
     design: designs(),
@@ -380,7 +380,7 @@ export function legacyShop(name: string) {
 export type Game = ReturnType<typeof legacyShop>;
 export function fresh(name: string): Game {
   const g = legacyShop(name);
-  g.log.opening = g.cash = 100000;
+  g.log.opening = g.cash = 200000;
   goods.forEach((_, i) => adjust(g, i, 0, 0));
   g.revision = 8;
   g.heritage = false;
@@ -416,8 +416,8 @@ export function upgrade7(old: Game | null): Game | null {
   return g;
 }
 export function clockStep(g: Game, dt: number) {
-  if (g.phase !== "Open" && g.phase !== "Closing") return false;
-  const minutes = dt * 1.3;
+  if (g.phase !== "Open") return false;
+  const minutes = Math.min(1260-g.minutes,Math.max(0,dt)*2);
   g.log.lightTime +=
     Math.round(minutes * 1000) * (Number(g.lamps[0]) * 2 + Number(g.lamps[1]));
   g.minutes = Math.min(1260, g.minutes + minutes);
@@ -471,7 +471,7 @@ export function level(g: Game) {
 export function upgrade8(old: Game | null) {
   if (!old || !Array.isArray(old.fixtures)) return null;
   old = structuredClone(old);
-  old.design ??= designs();
+  old.design ??= designs(); old.dirtIn??=180;old.arrival??=false;
   for (const row of [old.design.active, old.design.previous]) {
     if (!Array.isArray(row)) return null;
     for (const [k, choices] of options.entries()) {
@@ -697,7 +697,7 @@ export function tomorrow(g: Game) {
   g.reviews = [];
   g.trips = [];
   g.recent = [];
-  g.minutes = 480;
+  g.minutes = 480;g.dirtIn=120+Math.random()*120;
   g.clean = !g.dirt.length;
 }
 

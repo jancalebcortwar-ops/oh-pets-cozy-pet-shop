@@ -162,7 +162,7 @@
       <div id="stage" role="status">Preparing your pet shop… 0%</div>
       <div id="tip"></div>
       <button id="retry" hidden onclick="location.reload()">Retry</button
-      ><small>v0.8</small>
+      ><small>v0.9</small>
     </div>
     <script>
       document.getElementById("tip").textContent = [
@@ -174,7 +174,7 @@
       try {
         if (
           JSON.parse(
-            localStorage.getItem("ohpets.options8") ??
+            localStorage.getItem("ohpets.options9")??localStorage.getItem("ohpets.options8") ??
               localStorage.getItem("ohpets.options7") ??
               localStorage.getItem("ohpets.options"),
           )?.reducedEffects === "On"

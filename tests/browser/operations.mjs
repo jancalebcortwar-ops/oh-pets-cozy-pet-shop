@@ -33,7 +33,7 @@ const shot = async (name) => {
   });
 };
 const state = () =>
-  page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
+  page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
 async function load(g) {
   if (page) await page.close();
   page = await browser.newPage({
@@ -49,8 +49,8 @@ async function load(g) {
     d.accept(d.type() === "prompt" ? "Maple" : undefined),
   );
   await page.addInitScript((g) => {
-    if (!localStorage.getItem("ohpets.v8"))
-      localStorage.setItem("ohpets.v8", JSON.stringify(g));
+    if (!localStorage.getItem("ohpets.v9"))
+      localStorage.setItem("ohpets.v9", JSON.stringify(g));
   }, g);
   await page.goto("http://localhost:4207/oh-pets-cozy-pet-shop/");
   await click("continue");

@@ -1,5 +1,5 @@
 import { counters, laneQueue } from "./game";
-import { track, happy } from "./daily";
+import { happy } from "./daily";
 import { settings } from "./sound";
 import { band, reactions } from "./pricing";
 import { sound } from "./sound";
@@ -227,7 +227,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         a.basket.setEnabled(true);
         a.eco.setEnabled(false);
         a.visit = enter(g, a.id);
-        if (settings.dirt === "On") track(g);
+
         a.q = null;
         a.reset();
         a.root.position.z = 5.55;
@@ -386,14 +386,14 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
     tick,
     depart,
     reset,
-    waiting: (lane: number) =>
+    waiting: (g:Game,lane: number) =>
       people
         .filter(
           (a) =>
-            a.phase === "line" && a.q?.lane === lane && a.slot > 0 && !a.busy(),
+            a.phase === "line" && a.q?.lane === lane && a.slot>=0 && g.queue.includes(a.q),
         )
         .sort((a, b) => a.slot - b.slot)
-        .map((a) => a.id),
+        .map(a=>({id:a.id,slot:laneQueue(g,lane).indexOf(a.q!)})),
     blocks: (p: Point, f?: Fixture) =>
       people.some(
         (a) =>

@@ -49,7 +49,7 @@ try {
     await p.tap("#" + id, { timeout: 60000 });
   };
   const state = () =>
-    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
+    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
   await p.goto("http://localhost:4208/oh-pets-cozy-pet-shop/");
   await click("continue");
   assert.equal((await state()).cash, g.cash);
@@ -81,14 +81,14 @@ try {
     g,
   );
   const settings = await p.evaluate(() =>
-    JSON.parse(localStorage.getItem("ohpets.options8")),
+    JSON.parse(localStorage.getItem("ohpets.options9")),
   );
   assert.equal(settings.jobs, "Off");
   assert.equal(settings.effects, 30);
   await click("back");
   await click("toggle");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v8")).log.cleaned > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).log.cleaned > 0,
     null,
     { timeout: 70000 },
   );

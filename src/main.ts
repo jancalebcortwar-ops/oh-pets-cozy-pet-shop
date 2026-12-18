@@ -1,4 +1,4 @@
-import { rowCapacity, capacity, improve, tiers } from "./game";
+import {dirtStep} from "./daily";import { rowCapacity, capacity, improve, tiers } from "./game";
 import { adjust, band, valuations } from "./pricing";
 import { stations, rotateStation } from "./game";
 import { finishingTasks } from "./office";
@@ -93,7 +93,7 @@ import { mix, rustle, sound, settings, configure } from "./sound";
 import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
-  key = "ohpets.v8";
+  key = "ohpets.v9";
 const read = (k: string) => {
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
@@ -103,7 +103,7 @@ const read = (k: string) => {
 };
 const legacy = read("ohpets.v1");
 let saved: Game | null = upgrade8(
-    read(key) ??
+    read(key) ?? read("ohpets.v8")??
       read("ohpets.v7") ??
       read("ohpets.v5") ??
       migrateTeam(
@@ -1196,7 +1196,7 @@ function closingText() {
   return "Closing · " + guests.count() + " remaining";
 }
 function clock() {
-  const n = Math.floor(g.minutes);
+  const n=Math.floor(g.minutes/10)*10;
   return (Math.floor(n / 60) % 24) + ":" + String(n % 60).padStart(2, "0");
 }
 function thumb(i: number, product: boolean) {
@@ -2452,7 +2452,7 @@ engine.runRenderLoop(() => {
 
     if (
       deliveryStep(g, real, (s) => {
-        sound(490);
+        if(settings.alerts==="On"&&s==="At the door!"){sound(660,.24);setTimeout(()=>sound(880,.35),120)}
         say(s);
       })
     ) {
@@ -2463,7 +2463,7 @@ engine.runRenderLoop(() => {
     updateText(document.querySelector("#eta"), eta());
     const unloading = storage.tick(g, t);
     const running = g.phase !== "Morning";
-    if (running && clockStep(g, dt)) {
+    if(settings.dirt==="On") dirtStep(g,real);if (running && clockStep(g, real)) {
       save();
       draw();
     }
@@ -2537,7 +2537,7 @@ engine.runRenderLoop(() => {
         till.refresh(q);
         draw();
       }
-      till.tick(dt, t, guests.waiting(lane));
+      till.tick(dt, t, guests.waiting(g,lane));
       const c = document.querySelector<HTMLElement>("#combo");
       if (c && q) {
         const left = Math.max(0, settings.window - (t - q.last));
@@ -3060,7 +3060,7 @@ function activities() {
 }
 function settingsPanel() {
   const groups: Record<string, string[]> = {
-    Audio: ["master", "musicEnabled", "music", "soundEnabled", "effects"],
+    Audio: ["alerts","master", "musicEnabled", "music", "soundEnabled", "effects"],
     Gameplay: [
       "difficulty",
       "window",
@@ -3069,7 +3069,7 @@ function settingsPanel() {
       "notifications",
       "bubbles",
     ],
-    Device: [
+    Device: ["sensitivity",
       "brightness",
       "quality",
       "battery",
@@ -3078,7 +3078,7 @@ function settingsPanel() {
     ],
   };
   const labels: Record<string, string> = {
-    music: "Music level",
+    alerts:"Notification sounds",sensitivity:"Camera sensitivity",master:"Master volume",music: "Music level",
     effects: "Effects level",
     musicEnabled: "Music",
     soundEnabled: "Sound",
@@ -3103,7 +3103,7 @@ function settingsPanel() {
               const v = settings[k as keyof typeof settings];
               return row(
                 labels[k] ?? k,
-                ["master", "music", "effects", "brightness"].includes(k)
+                ["master", "music", "effects", "brightness","sensitivity"].includes(k)
                   ? '<input aria-label="' +
                       k +
                       '" type="range" id="' +
@@ -3123,14 +3123,14 @@ function settingsPanel() {
 ui.oninput = (e) => {
   const el = e.target as HTMLInputElement;
   if (
-    el.id === "master" ||
+    el.id==="sensitivity"||el.id === "master" ||
     el.id === "brightness" ||
     el.id === "effects" ||
     el.id === "music"
   ) {
     settings[el.id] = Number(el.value);
     mix();
-    localStorage.setItem("ohpets.options8", JSON.stringify(settings));
+    localStorage.setItem("ohpets.options9", JSON.stringify(settings));
   }
 };
 function importSave() {

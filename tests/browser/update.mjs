@@ -22,13 +22,13 @@ try {
     await p.tap("#" + i);
   };
   const read = () =>
-    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
+    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
   const wait = async (fn) => p.waitForFunction(fn, null, { timeout: 90000 });
   const shot = async (name) => {
     await p.waitForTimeout(1400);
     await p.screenshot({ path: "test-results/" + name + ".jpg" });
   };
-  async function load(g, key = "ohpets.v8") {
+  async function load(g, key = "ohpets.v9") {
     if (p) await p.close();
     p = await browser.newPage({
       viewport: { width: 800, height: 450 },
@@ -62,7 +62,7 @@ try {
     for (let i = 0; i < 8; i++) window.card.click();
   });
   await wait(
-    () => JSON.parse(localStorage.getItem("ohpets.v8")).reviews.length > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).reviews.length > 0,
   );
   assert.deepEqual(
     await p.evaluate(() => [
@@ -75,7 +75,7 @@ try {
   );
   assert.ok((await read()).minutes > 480);
   await click("resume");
-  await wait(() => JSON.parse(localStorage.getItem("ohpets.v8")).visits >= 2);
+  await wait(() => JSON.parse(localStorage.getItem("ohpets.v9")).visits >= 2);
   await shot("empty-arrivals");
   assert.equal((await read()).phone, null);
   assert.equal((await read()).reviews[0].bought, false);
@@ -127,7 +127,7 @@ try {
   await load(depot);
   await click("lift");
   await wait(
-    () => JSON.parse(localStorage.getItem("ohpets.v8")).boxes.length === 3,
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).boxes.length === 3,
   );
   await shot("basement");
   assert.ok((await read()).visits > 0);
@@ -167,7 +167,7 @@ try {
   await p.touchscreen.tap(176, 205);
   await click("seal");
   await wait(
-    () => JSON.parse(localStorage.getItem("ohpets.v8")).completed.length === 1,
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).completed.length === 1,
   );
   assert.equal((await read()).cash, 1519000);
   assert.equal((await read()).fixtures[0].bins[0].n, 2);

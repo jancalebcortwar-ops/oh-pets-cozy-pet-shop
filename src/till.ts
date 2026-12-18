@@ -180,14 +180,9 @@ export function checkout() {
     if (q !== next) {
       slots.forEach((n) => n.dispose());
       slots.clear();
-      actors.forEach((a) => a.root.setEnabled(false));
+
       q = next;
       if (q) {
-        actors[q.who].root.setEnabled(true);
-        actors[q.who].root.scaling.setAll(1.08);
-        actors[q.who].root.position.set(0, 0, 1);
-        actors[q.who].root.rotation.y = 0;
-        depart = -1;
         hand = 0;
       }
     }
@@ -235,19 +230,22 @@ export function checkout() {
         actors[id].root.setEnabled(true);
       }
     },
-    tick(dt: number, t: number, waiting: number[]) {
-      actors.forEach((a, id) => {
-        if (id === q?.who || id === depart) return;
-        const j = waiting.indexOf(id);
-        a.root.setEnabled(j >= 0);
-        if (j >= 0) {
-          a.root.scaling.setAll(j === 0 ? 1.26 : 1.15);
-          a.root.position.set(1.48 + j * 1.35, 0, 1.68 + j * 0.58);
-          a.root.rotation.y = 0.32;
-          a.walk(t + id, false);
-          a.reach(0.18);
-        }
-      });
+    tick(dt: number, t: number, waiting:{id:number,slot:number}[]) {
+ actors.forEach((a,id)=>{
+ if(id===depart)return
+ const slot=id===q?.who?0:waiting.find(w=>w.id===id)?.slot
+ const root=a.root
+ if(slot===undefined||slot<0){if(root.isEnabled())root.setEnabled(false);return}
+ const x=slot?1.48+(slot-1)*1.35:0,z=slot?1.68+(slot-1)*.58:1
+ const size=slot===0?1.08:slot===1?1.26:1.15
+ if(!root.isEnabled()){root.position.set(x,0,z);root.scaling.setAll(size);root.setEnabled(true)}
+ const d=Math.hypot(x-root.position.x,z-root.position.z),u=Math.min(1,dt*2.6/Math.max(.001,d))
+ root.position.x+=(x-root.position.x)*u;root.position.z+=(z-root.position.z)*u
+ root.scaling.setAll(root.scaling.x+(size-root.scaling.x)*u)
+ root.rotation.y=slot?.32:0
+ a.walk(t+id,d>.03)
+ a.reach(id===q?.who?(q.scan.every(Boolean)?1.42:.55):.18)
+ })
       drawer.tick(q, dt);
       updateMonitor(q);
       if (q && slots.size && Math.floor(t * 2) !== Math.floor((t - dt) * 2))
@@ -260,10 +258,6 @@ export function checkout() {
             ((j * 0.184 + (settings.reducedEffects === "On" ? 0 : t * 0.25)) %
               1.472)),
       );
-      if (q) {
-        actors[q.who].walk(t, false);
-        actors[q.who].reach(q.scan.every(Boolean) ? 1.42 : 0.55);
-      }
       exitBag.setEnabled(depart >= 0);
 
       if (depart >= 0) {
@@ -271,9 +265,9 @@ export function checkout() {
         a.walk(t, true);
         a.reach(0.82);
         exitBag.position.set(a.root.position.x + 0.5, 0.98, 0.65);
-        a.root.rotation.y = -1.45;
-        a.root.position.x += dt * 3.8;
-        if (a.root.position.x > 3.5) {
+        a.root.rotation.y = 1.45;
+        a.root.position.x -= dt * 3.8;
+        if (a.root.position.x < -4.5) {
           a.root.setEnabled(false);
           depart = -1;
         }

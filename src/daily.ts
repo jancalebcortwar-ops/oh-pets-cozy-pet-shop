@@ -13,8 +13,13 @@ import {
 } from "./game.ts";
 export type Patch = Game["dirt"][number];
 export const styles = ["Footprints", "Dust", "Spill", "Paw prints", "Litter"];
+export function dirtStep(g:Game,dt:number){
+ if(g.phase!=="Open"||dt<=0)return
+ g.dirtIn-=dt
+ if(g.dirtIn<=0){track(g);g.dirtIn=120+120*Math.random()}
+}
 export function track(g: Game) {
-  if (g.visits % 3 !== 1 || g.dirt.length >= 5) return;
+  if(g.dirt.length>=3+Math.floor(g.wing/3))return;
   const targets = [
     entry,
     ...g.fixtures
@@ -43,7 +48,7 @@ export function wipe(g: Game, p: Patch, mask: number) {
   p.bits &= ~mask;
   if (p.bits) return false;
   g.dirt.splice(g.dirt.indexOf(p), 1);
-  g.log.cleaned++;
+g.dirtIn=Math.max(120,g.dirtIn);g.log.cleaned++;
   g.clean = !g.dirt.length;
   earn(g, 2);
   return true;

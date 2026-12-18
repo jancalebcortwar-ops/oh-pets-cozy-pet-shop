@@ -20,11 +20,11 @@ try {
   p.on("pageerror", (e) => errors.push(e));
   p.on("dialog", (d) => d.accept());
   await p.addInitScript((g) => {
-    if (!localStorage.getItem("ohpets.v8"))
-      localStorage.setItem("ohpets.v8", JSON.stringify(g));
+    if (!localStorage.getItem("ohpets.v9"))
+      localStorage.setItem("ohpets.v9", JSON.stringify(g));
   }, g);
   const state = () =>
-    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
+    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
   const tap = async (id) => {
     console.log(id);
     await p.tap("#" + id);
@@ -32,14 +32,14 @@ try {
   await p.goto("http://localhost:4219/oh-pets-cozy-pet-shop/");
   for (const id of ["continue", "back", "edit", "buy19", "place", "undoMove"])
     await tap(id);
-  assert.equal((await state()).cash, 100000);
+  assert.equal((await state()).cash, 200000);
   assert.equal((await state()).fixtures.length, 1);
   await tap("buy19");
   await tap("place");
   const shelf = (await state()).fixtures[1];
   await p.touchscreen.tap(480, 196);
   await tap("improve");
-  assert.equal((await state()).cash, 60000);
+  assert.equal((await state()).cash, 160000);
   await p.touchscreen.tap(480, 196);
   await p.waitForSelector("#storeItem");
   await p.screenshot({ path: "docs/v08/upgrade.jpg", quality: 90 });
@@ -51,7 +51,7 @@ try {
   await tap("continue");
   assert.deepEqual((await state()).fixtures[1], { ...shelf, tier: 2 });
   assert.equal((await state()).stored.length, 0);
-  assert.equal((await state()).cash, 60000);
+  assert.equal((await state()).cash, 160000);
   assert.deepEqual(errors, []);
   console.log("Purchase undo, upgrade, storage undo and reload passed");
 } finally {
