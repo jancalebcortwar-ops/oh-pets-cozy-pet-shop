@@ -122,6 +122,7 @@ try {
       await click("give");
       await waitFor("#give");
       await shot("drawer");
+      await click("keypad");
       const coins = [
         1, 5, 10, 25, 100, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000,
       ];

@@ -78,27 +78,36 @@ export function frame(
   if (mode === "packing") mode = "till";
   const aspect = engine.getAspectRatio(cam);
   const outside = mode === "menu" || mode === "day";
-  const pos = outside
-    ? new V(-4.8 + 0.15 * Math.sin(t * 0.35), 3.2, -12)
-    : mode === "till"
-      ? new V(0, 2.75, -3.45)
-      : mode === "stock"
-        ? new V(0, 1.95, -4.65)
-        : new V(v.x, 5.95 + v.y, -10.7);
-  const target = outside
-    ? new V(-2.85, 2.64, 0)
-    : mode === "till"
-      ? new V(0, 1.28, -0.16)
-      : mode === "stock"
-        ? new V(0, 1.38, 0)
-        : new V(v.x, 0.87 + v.y, 0);
-  const f = outside
-    ? 0.69
-    : mode === "stock"
-      ? 0.77
-      : mode === "till"
-        ? 0.81
-        : 0.71 / v.z;
+  const pos =
+    mode === "drawer"
+      ? new V(0, 4.26, -3.44)
+      : outside
+        ? new V(-4.45 + 0.2 * Math.sin(t * 0.35), 5.08, -12.3)
+        : mode === "till"
+          ? new V(0, 2.75, -3.45)
+          : mode === "stock"
+            ? new V(0, 1.95, -4.65)
+            : new V(v.x, 5.95 + v.y, -10.7);
+  const target =
+    mode === "drawer"
+      ? new V(0, 1, -2.044)
+      : outside
+        ? new V(-2.39, 2.02, 0)
+        : mode === "till"
+          ? new V(0, 1.28, -0.16)
+          : mode === "stock"
+            ? new V(0, 1.38, 0)
+            : new V(v.x, 0.87 + v.y, 0);
+  const f =
+    mode === "drawer"
+      ? 0.86
+      : outside
+        ? 0.69
+        : mode === "stock"
+          ? 0.77
+          : mode === "till"
+            ? 0.81
+            : 0.71 / v.z;
   const k = 1 - Math.exp(-dt * 10);
   cam.position.copyFrom(V.Lerp(cam.position, pos, k));
   V.LerpToRef(aim, target, k, aim);

@@ -86,6 +86,7 @@ try {
   cash.queue = [q];
   await load(cash);
   await click("till");
+  await click("keypad");
   await p.waitForSelector("#coin4");
   const start = (await read()).minutes;
   await p.evaluate(() => {

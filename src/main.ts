@@ -1,3 +1,4 @@
+import { icon } from "./icons";
 import { lighting } from "./art";
 import { type Worker, collections, licensed } from "./game";
 import {
@@ -63,7 +64,7 @@ import {
 import { frame, controls, home, clamp } from "./camera";
 import { life, names } from "./life";
 import { checkout } from "./till";
-import { sound, settings, configure } from "./sound";
+import { rustle, sound, settings, configure } from "./sound";
 import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
@@ -99,6 +100,7 @@ const B = (id: string, text: string, css = "", off = false) =>
   '" ' +
   (off ? "disabled" : "") +
   ">" +
+  icon(id) +
   text +
   "</button>";
 const panel = (s: string, wide = false) =>
@@ -169,16 +171,44 @@ function save() {
     saved = g;
   }
 }
-ui.innerHTML = '<h3 class="loading">Opening Oh! Pets…</h3>';
+// Equal-weight milestones. Yield between CPU-bound builders for a painted frame.
+const boot = document.getElementById("boot")!;
+let completed = 0;
+async function progress(next: string) {
+  const percentage = Math.round((++completed * 100) / 8);
+  document.getElementById("stage")!.textContent =
+    next + " · " + percentage + "%";
+  document.getElementById("progress")!.style.width = percentage + "%";
+  await new Promise(requestAnimationFrame);
+}
+await progress("Checking your saved progress");
+if (
+  saved &&
+  (!Array.isArray(saved.fixtures) ||
+    !Array.isArray(saved.boxes) ||
+    !Array.isArray(saved.staff) ||
+    !Array.isArray(saved.queue) ||
+    !Array.isArray(saved.licenses) ||
+    typeof saved.name !== "string" ||
+    !Number.isFinite(saved.cash))
+) {
+  saved = null;
+  g = fresh("Pawberry Pets");
+}
+await progress("Setting the shop signs");
 await Promise.all(
   [600, 700].map((w) => document.fonts.load(w + " 30px Fredoka")),
 );
-const streetView = street(),
-  room = shop(),
+await progress("Getting products ready");
+const streetView = street();
+await progress("Loading furniture");
+const room = shop(),
   bench = packing(room.p),
   storage = depot(room.p),
-  view = storeView(room.p),
-  till = checkout();
+  view = storeView(room.p);
+await progress("Preparing checkout");
+const till = checkout();
+await progress("Welcoming our furry friends");
 const illuminate = lighting(room.p, storage.p);
 const guests = life(
   room.p,
@@ -189,6 +219,7 @@ const guests = life(
   },
   (s) => {
     sound(670);
+    setTimeout(() => sound(905, 0.18, false, 0.6), 104);
     if (mode === "shop" && !modal) say(s);
   },
 );
@@ -305,7 +336,10 @@ function focus(open = false) {
   if (!f) return;
   carton = clamp(carton, 0, Math.max(0, g.boxes.length - 1));
   view.focus(g, shelfId, bin, carton, open);
-  if (open) sound(225, 0.2);
+  if (open) {
+    sound(225, 0.12);
+    rustle(920, 0.38, 0.33);
+  }
 }
 function stockAt(i: number, fromBox: boolean) {
   if (!shelves().length) return say("Buy a shelf in Edit first");
@@ -371,7 +405,7 @@ function which(x: number, y: number) {
   );
   let a = hit?.pickedMesh as import("@babylonjs/core/node").Node | null;
   const pattern =
-    mode === "stock" ? /^row\d+$/ : /^(f|b|item|parcel|switch)\d+$/;
+    mode === "stock" ? /^row\d+$/ : /^(f|b|item|parcel|switch|cash)\d+$/;
   while (a && !pattern.test(a.name)) a = a.parent;
   return a?.name || "";
 }
@@ -396,6 +430,10 @@ function tap(x: number, y: number) {
   if (modal || drag(x, y)) return;
   const id = which(x, y),
     i = Number(id.replace(/\D/g, ""));
+  if (mode === "till" && front?.drawer && id.startsWith("cash")) {
+    document.getElementById("coin" + i)?.click();
+    return;
+  }
   if (id === "switch0") return toggleLight();
   if (mode === "packing" && id.startsWith("parcel")) {
     if (packItem(g, i)) {
@@ -588,6 +626,7 @@ function checkoutUI() {
     (q.change.map(money).join(" + ") ||
       "Tap denominations to count out change") +
     '</div><div class="bar">' +
+    B("keypad", "Keypad", "light") +
     B("undo", "Undo", "light") +
     B("reset", "Reset", "light") +
     B("give", "Give change") +
@@ -651,7 +690,7 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.5", "light") +
+      B("settings", "Settings · v0.6", "light") +
       "</div>";
   else if (mode === "day")
     s =
@@ -1047,7 +1086,7 @@ function dialog() {
     );
   if (modal === "settings")
     return panel(
-      "<h3>Settings</h3>" +
+      "<h3>Settings</h3>Resolution changes now. Reload for model and texture detail." +
         Object.entries(settings)
           .map(([k, v]) =>
             row(
@@ -1372,8 +1411,12 @@ ui.onclick = (e) => {
     else say("Choose a price from cost to 5× suggested");
   } else if (id.startsWith("load")) return stockAt(i, true);
   else if (id.startsWith("coin") && q?.drawer) {
+    till.drawer.select(i);
     q.change.push(denominations[i]);
-    sound(730);
+    if (i < 8) {
+      sound(940, 0.138);
+      sound(1330, 0.083, false, 0.38);
+    } else rustle(2300, 0.163, 0.19);
   } else
     switch (id) {
       case "accept":
@@ -1521,9 +1564,14 @@ ui.onclick = (e) => {
       case "pay":
         if (q && q.scan.every(Boolean)) {
           if (q.amount === q.total) return settle(q);
+          rustle(620, 0.31, 0.46);
+          sound(146, 0.23);
           q.drawer = true;
         }
         break;
+      case "keypad":
+        ui.querySelector(".drawer")?.classList.toggle("expanded");
+        return;
       case "undo":
         q?.change.pop();
         break;
@@ -1557,7 +1605,22 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", save);
 resize();
+await progress("Almost ready!");
+room.p.setEnabled(false);
+bench.p.setEnabled(false);
+storage.p.setEnabled(false);
+view.stock.setEnabled(false);
+till.p.setEnabled(false);
+frame("menu", home(), 1, 0);
+scene.render();
+await scene.whenReadyAsync();
+scene.render();
+clearTimeout(window.watchdog);
+await progress("Ready!");
 switchTo("menu");
+boot.style.opacity = "0";
+boot.style.pointerEvents = "none";
+setTimeout(() => boot.remove(), 430);
 engine.runRenderLoop(() => {
   const now = performance.now() / 1000;
   if (document.hidden || (settings.battery === "On" && now - last < 0.04))
@@ -1566,7 +1629,16 @@ engine.runRenderLoop(() => {
   const dt = Math.min(0.14, real);
   last = now;
   t += dt;
-  frame(modal === "dress" ? "till" : mode, camera(), dt, t);
+  frame(
+    modal === "dress"
+      ? "till"
+      : mode === "till" && front?.drawer
+        ? "drawer"
+        : mode,
+    camera(),
+    dt,
+    t,
+  );
   illuminate(
     g.minutes,
     modal === "dress" ? [true, true] : g.lamps,
