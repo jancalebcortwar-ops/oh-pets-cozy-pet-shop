@@ -232,6 +232,10 @@ const room = shop(),
   bench = packing(room.p),
   storage = depot(room.p),
   view = storeView(room.p);
+import {appeal,accents,groups,sections,options,applyDesign} from "./design"
+import {studio,swatches} from "./ornament"
+const finish=studio(room.p,streetView.p)
+let section=0,filter=0,sample=-1
 await progress("Preparing checkout");
 const till = checkout();
 await progress("Welcoming our furry friends");
@@ -295,11 +299,15 @@ function eta() {
 }
 function refresh() {
   room.resize(g.wing);
+const materials=g.design.active.slice()
+if(sample>=0)materials[Math.floor(sample/10)]=sample%10
+finish(materials,g.wing)
   if (mode === "basement") storage.rebuild(g);
   view.rebuild(g,g.phase==="Morning"?editing:-1);
   dirty = false;
 }
 function switchTo(next: string) {
+  sample=-1
   if (next === "menu") toast.hidden = true;
   if (next !== "mop") cleaner.begin();
   stop();
@@ -361,7 +369,7 @@ function switchTo(next: string) {
 }
 function start(game: Game) {
   if(mode==="menu"){boot.classList.add("busy");boot.style.opacity="1";boot.querySelector("#stage")!.textContent="Opening "+game.name+"…";document.body.append(boot);requestAnimationFrame(()=>requestAnimationFrame(()=>boot.style.opacity="0"))}
- g=game;
+ g=game;finish(g.design.active,g.wing);
   dog.reset(g);
   cleaner.begin();
   collecting = !!g.phone?.accepted;
@@ -786,7 +794,7 @@ function draw() {
   else if (mode === "mop" || mode === "petting")
     s =
       "<header>" +
-      B("back", "Done", "light") +
+      B("back", "Done", "light") +(!draft?B("decor","Decor"):"")+
       '<div class="chip" id="coverage">' +
       (mode === "mop"
         ? coverage()
@@ -862,7 +870,7 @@ function draw() {
       "</div>" +
       B("boxNext", "›", "light", !a) +
       B("reverse", reverse ? "Taking back" : "Stocking") +
-      B("back", "Done", "light") +
+      B("back", "Done", "light") +(!draft?B("decor","Decor"):"")+
       "</header><footer>" +
       B("prev", "‹ Shelf") +
       B("up", "↑") +
@@ -879,7 +887,7 @@ function draw() {
   } else if (mode === "edit") {
     s =
       "<header>" +
-      B("back", "Done", "light") +
+      B("back", "Done", "light") +(!draft?B("decor","Decor"):"")+
       (!draft && g.phase==="Morning" ? B("expand", "Expand Shop") : "")+(!draft&&undoMove?B("undoMove","Undo move"):"") +
       '<div class="chip">' +
       (draft
@@ -910,7 +918,7 @@ function draw() {
     else
       s +=
         '<div class="catalog">' +g.stored.map((f,i)=>B("stored"+i,thumb(f.type,false)+"Owned · "+catalog[f.type].name,"light")).join("")+
-        catalog
+        catalog.slice(0,29)
           .map((a, i) => ({ a, i }))
           .sort((x, y) => Number(y.i === 19) - Number(x.i === 19))
           .map(({ a, i }) =>
@@ -1032,7 +1040,10 @@ function draw() {
       ) +
       "</div>";
   if (modal === "dress") s = "";
-  if (modal) s += dialog();
+  if(sample>=0){
+const k=Math.floor(sample/10),a=options[k][sample%10],cost=g.design.owned.includes(sample)?0:a.price
+s="<footer>"+B("discardFinish","Cancel","light")+'<span class="chip">'+a.name+" · "+money(g.cash)+"</span>"+B("restoreFinish","Restore previous","light")+B("applyFinish",cost?"Buy & apply "+money(cost):"Apply","",cost>g.cash)+"</footer>"
+}else if (modal) s += dialog();
   previewBody?.root.dispose();
   previewBody = undefined;
   if (modal === "dress") {
@@ -1043,7 +1054,7 @@ function draw() {
     previewBody.root.rotation.x = -0.25;
   }
 
-  if (g.phase === "Closing" && mode !== "menu")
+  if (!modal && g.phase === "Closing" && mode !== "menu")
     s += '<div id="closing" class="chip" '+(mode==="till"?'style="top:auto;bottom:4%"':"")+'>' + closingText() + "</div>";
   ui.innerHTML = s;
 }
@@ -1081,7 +1092,12 @@ function thumb(i: number, product: boolean) {
         '<circle cx="32" cy="26" r="9" fill="#fff8da"/><path stroke="none" d="M27 29Q32 18 37 29Z"/><circle stroke="none" cx="29" cy="23" r="1.5"/><circle stroke="none" cx="35" cy="23" r="1.5"/>',
     );
   }
-  if (i === 16)
+  if(i>=29){
+const group=accents[i-29].group
+if(group===0)return thumb(16,false)
+return wrap(['','<path d="M25 5h14l13 24H12Z"/><path d="M32 29v12H21h22" fill="none"/>','<circle cx="32" cy="26" r="17"/>','<path d="M10 6h44v20H10zM8 28h48v6H8zM12 34h5v9h-5zM47 34h5v9h-5z"/>','<rect x="12" y="4" width="40" height="32" rx="6"/><circle cx="32" cy="20" r="11" fill="#fff2cf"/>','<ellipse cx="32" cy="29" rx="27" ry="12"/><ellipse cx="32" cy="24" rx="21" ry="8" fill="#fff2ca"/>','<path d="M32 3l7 13 16 3-11 11 2 14-14-7-14 7 2-14L9 19l16-3Z"/>'][group])
+}
+if (i === 16)
     return wrap(
       '<path d="M32 29Q5 0 26 9L32 20Q34 -5 44 8L39 20Q60 8 46 25Z"/><path fill="#f49c73" d="M20 25h24l-4 17H24Z"/>',
     );
@@ -1229,7 +1245,28 @@ function quote(i:number){
  const a=goods[i],p=g.prices[i],m=g.market[i],v=band(g,i)
  return '<div class="quote">'+thumb(i,true)+'<div><b>'+a.name+'</b><br>Market '+money(m)+' · Cost '+money(a.cost)+'<br>Profit '+money(p-a.cost)+'</div>'+B("cut"+i,"−","light",p<=a.cost)+'<b>'+money(p)+'<br>'+Math.round(p*100/m)+'%</b>'+B("raise"+i,"+","light",p>=m*5)+'<strong style="color:'+["#167647","#346696","#af5500","#b83236"][v]+'">'+valuations[v]+'</strong>'+B("auto"+i,g.auto[i]?"Auto ✓":"Auto",g.auto[i]?"":"light")+'</div>'
 }
+function decorMenu(){
+let s='<div class="bar">'+B("resume","Back","light")+"<b>Decor · Appeal +"+appeal(g)+"%</b>"+money(g.cash)+'</div>'+["Decorations","Shopfront","Walls & floors","Seasonal"].map((a,i)=>B("section"+i,a,i===section?"":"light")).join("")
+if(section===1||section===2){
+options.forEach((row,k)=>{
+if((k===3)!==(section===1))return
+s+="<h3>"+sections[k]+"</h3>"+row.map((a,i)=>{
+const id=k*10+i,locked=level(g)<a.level
+return B("sample"+id,'<div class="sample" style="background:'+swatches[k][i]+'"></div>'+a.name+"<small>"+(locked?"Level "+a.level:g.design.active[k]===i?"Applied":g.design.owned.includes(id)||!a.price?"Owned":money(a.price))+"</small>","light",locked)
+}).join("")
+})
+}else{
+if(!section)s+="<p>"+["All","Owned",...groups.slice(0,-1)].map((a,i)=>B("group"+i,a,i===filter?"":"light")).join("")+"</p>"
+s+='<div class="accents">'+accents.map((a,i)=>{
+const type=i+29,stored=g.stored.findIndex(f=>f.type===type),owned=g.fixtures.filter(f=>f.type===type).length+g.stored.filter(f=>f.type===type).length
+if(section===3?a.group!==6:a.group===6||filter===1&&!owned||filter>1&&filter-2!==a.group)return ""
+return B(stored>=0?"stored"+stored:"buy"+type,thumb(type,false)+a.name+"<small>"+(stored>=0?"Place":canBuy(g,type)?"Buy "+money(a.price):"Lv "+a.level)+" · Owned "+owned+"</small>","light",stored<0&&(!canBuy(g,type)||g.cash<a.price))
+}).join("")+"</div>"
+}
+return panel(s,true)
+}
 function dialog() {
+if(modal==="decor")return decorMenu()
  if(modal==="prices")return panel('<div class="bar">'+B("resume","Back","light")+'<b>Product prices · Auto +10%</b>'+money(g.cash)+'</div>'+goods.map((_,i)=>licensed(g,i)?'<div id="quote'+i+'">'+quote(i)+'</div>':"").join(""),true)
   if (modal === "staff") return panel(staffPage(), true);
   if (modal === "plan") return panel(plan(), true);
@@ -1523,11 +1560,24 @@ function resize() {
 ui.onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
   if (!id) return;
-  if(id.startsWith("stored"))return select(g.stored[+id.slice(6)])
+
   sound(345, 0.045);
   const i = Number(id.replace(/\D/g, "")),
     q = front,
     scroll = ui.querySelector("article")?.scrollTop ?? 0;
+  if(id==="decor"){modal="decor";return draw()}
+if(id.startsWith("section")){section=i;filter=0;return draw()}
+if(id.startsWith("group")){filter=i;return draw()}
+if(id.startsWith("sample")){
+sample=i;room.p.setEnabled(i<30);streetView.p.setEnabled(i>=30);grid?.setEnabled(false);refresh();return draw()
+}
+if(["applyFinish","discardFinish","restoreFinish"].includes(id)){
+const k=Math.floor(sample/10)
+if(id!=="discardFinish")applyDesign(g,id==="restoreFinish"?10*k+g.design.previous[k]:sample,level(g))
+sample=-1;room.p.setEnabled(true);streetView.p.setEnabled(false);grid?.setEnabled(true);refresh();save();return draw()
+}
+if(id.startsWith("stored")){modal="";return select(g.stored[i])}
+if(modal==="decor"&&id.startsWith("buy"))modal=""
   if (settings.vibration === "On" && "vibrate" in navigator)
     navigator.vibrate(8);
   if (id === "exportSave" && saved) {
@@ -1988,7 +2038,7 @@ engine.runRenderLoop(() => {
   last = now;
   t += dt;
   frame(
-    modal === "dress"
+    sample>=30?"day":modal === "dress"
       ? "till"
       : mode === "till" && front?.drawer
         ? "drawer"
@@ -2013,7 +2063,7 @@ engine.runRenderLoop(() => {
   }
 
   if (mode === "menu" || mode === "day") streetView.tick(t);
-  else if ((!modal || modal === "order") && g.phase !== "Report") {
+  else if ((!modal || modal === "order" || modal === "decor" || modal === "prices") && g.phase !== "Report") {
     if (hold && mode === "stock" && (holdTime -= dt) <= 0) {
       holdTime = 0.32;
       moveItem();

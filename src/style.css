@@ -910,3 +910,14 @@ progress {
 .quote button{margin:0;padding:.5rem .15rem;min-height:2.7rem}
 .quote svg{width:100%}.quote div{text-align:left;font-size:.83rem}
 .tools{top:18%;max-height:62%;overflow:auto;pointer-events:auto;padding:.25rem}
+.accents {display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.6rem}
+.accents svg{display:block;width:4rem;margin:auto}
+.accents small,article button small{display:block}
+.sample{height:2.4rem;border:2px solid #a17c5640;border-radius:.6rem;margin:.2rem 0}
+footer{overflow-x:auto;max-width:96vw}
+footer button{flex-shrink:0}
+article button:is([id^="section"],[id^="sample"],[id^="group"]) {
+ display:inline-flex;width:auto;flex-direction:column;margin:.4rem .2rem;vertical-align:top
+}
+article button[id^="sample"]{min-width:8rem}
+.sample{width:100%}

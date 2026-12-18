@@ -1,3 +1,4 @@
+import {ornament} from "./ornament"
 import {rowCapacity} from "./game"
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -215,9 +216,9 @@ export function counter(parent: N) {
   ball(desk, 0, 0.57, -0.65, 0.8, 0.8, 0.13, milk);
   paw(desk, 0, 0.57, -0.74, 0.57, pine);
   box(desk, 0.97, 1.27, 0, 0.86, 0.19, 0.56, ink);
-  trim(desk, 0.97, 1.62, 0, 0.94, 0.63, 0.18, ink).rotation.x = 0.15;
-  trim(desk, 0.97, 1.62, -0.11, 0.83, 0.51, 0.04, pine).rotation.x = 0.15;
-  const register = label(desk, 0.97, 1.61, -0.152, 0.71, 0.26, "PAY", milk);
+  trim(desk, 0.97, 1.52, 0, 0.94, 0.63, 0.18, ink).rotation.x = 0.15;
+  trim(desk, 0.97, 1.52, -0.11, 0.83, 0.51, 0.04, pine).rotation.x = 0.15;
+  const register = label(desk, 0.97, 1.51, -0.152, 0.71, 0.26, "PAY", milk);
   register.rotation.x = 0.15;
   box(desk, 0, 1.2, 0, 0.73, 0.07, 0.66, ink);
   box(desk, 0, 1.24, 0, 0.61, 0.015, 0.52, "#405462");
@@ -411,7 +412,7 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
       pot(n, 0, 0.09, -0.48, 0.44, 0.17, f.type === 27 ? pink : mint, 1.22);
       pot(n, 0, 0.18, -0.48, 0.35, 0.02, f.type === 27 ? wood : "#78cae6");
     }
-  } else if (f.type === 16) plant(n, 0, 0);
+  } else if(f.type>=29)ornament(n,f.type-29);else if (f.type === 16) plant(n, 0, 0);
   else if (f.type === 17) {
     pot(n, 0, 0.016, 0, 1.48, 0.03, pink);
     pot(n, 0, 0.04, 0, 1.3, 0.02, milk);

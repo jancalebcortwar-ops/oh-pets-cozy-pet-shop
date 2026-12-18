@@ -38,7 +38,7 @@ export function checkout() {
     { desk, laser, register } = counter(p);
   register.dispose();
   const drawer = registerDrawer(p);
-  const lcd = print(desk, 0.97, 1.622, -0.159, 0.78, 0.425, "screen", () => {});
+  const lcd = print(desk, 0.97, 1.522, -0.159, 0.78, 0.425, "screen", () => {});
   lcd.rotation.x = 0.15;
   const display = (lcd.material as StandardMaterial)
     .diffuseTexture as DynamicTexture;
@@ -118,7 +118,7 @@ export function checkout() {
         0.2,
         j % 2 ? milk : pink,
       );
-    plant(p, k * 1.476, 1.922);
+    plant(p, k * 3.66, 1.922);
   }
 
   box(p, 0, -0.08, 0, 14, 0.16, 12, "#efbe87");
@@ -184,7 +184,7 @@ export function checkout() {
       q = next;
       if (q) {
         actors[q.who].root.setEnabled(true);
-        actors[q.who].root.position.set(0, 0, 1);
+        actors[q.who].root.scaling.setAll(1.08);actors[q.who].root.position.set(0, 0, 1);
         actors[q.who].root.rotation.y = 0;
         depart = -1;
         hand = 0;
@@ -238,7 +238,7 @@ export function checkout() {
 actors.forEach((a,id)=>{if(id===q?.who||id===depart)return
 const j=waiting.indexOf(id)
 a.root.setEnabled(j>=0)
-if(j>=0){a.root.position.set(1.48+j*1.24,0,1.68+j*.58);a.root.rotation.y=.32;a.walk(t+id,false);a.reach(.18)}
+if(j>=0){a.root.scaling.setAll(j===0?1.26:1.15);a.root.position.set(1.48+j*1.35,0,1.68+j*.58);a.root.rotation.y=.32;a.walk(t+id,false);a.reach(.18)}
 })
       drawer.tick(q, dt);
       updateMonitor(q);

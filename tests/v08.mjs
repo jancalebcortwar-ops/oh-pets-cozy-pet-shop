@@ -67,3 +67,20 @@ test("Starter till has room for three and anchors turn behind desk",()=>{
  assert.ok(thirdSlot(g))
  for(let r=0;r<4;r++){const a=checkoutAnchor({...f,x:0,z:0,r});assert.deepEqual([a.x,a.z],[[0,1.04], [1.04,0],[0,-1.04],[-1.04,0]][r])}
 })
+import {applyDesign,appeal,accents} from "../src/design.ts"
+test("Decor ownership survives storage, save and reapplication, with capped attraction",()=>{
+ const g=fresh("Berry")
+ assert.equal(appeal(g),0)
+ assert.ok(!applyDesign(g,27,1))
+ assert.ok(applyDesign(g,21,1))
+ assert.ok(applyDesign(g,20,1))
+ assert.ok(applyDesign(g,21,1))
+ assert.equal(g.cash,92500)
+ assert.ok(place(g,fixture(29,0,2)));assert.ok(place(g,fixture(29,1,2)))
+ assert.equal(appeal(g),3)
+ assert.ok(stow(g,1));assert.equal(appeal(g),2)
+ const h=upgrade8(JSON.parse(JSON.stringify(g)))
+ assert.ok(applyDesign(h,31,1));assert.equal(appeal(h),7)
+ accents.forEach((_,i)=>h.fixtures.push(fixture(i+29,0,0)))
+ assert.equal(appeal(h),30)
+})

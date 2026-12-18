@@ -41,6 +41,7 @@ import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { scene, cam } from "./art";
 export { names };
 import {thirdSlot} from "./game"
+import {appeal} from "./design"
 const shopperLimit = 2;
 const world = (p: Point) => new V(p.x * X, 0, p.z * Z);
 export function walker(n: N, id: number, outfit?: number[]) {
@@ -226,7 +227,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         changed();
         // Walk through the doorway before turning down an aisle.
         a.phase = "enter";
-        delay = happy(g) ? 3.6 : 4;
+        delay = (happy(g) ? 3.6 : 4)/(1+appeal(g)/100);
         say(
           g.friends[a.id]
             ? names[a.id] + " · Back for more!"

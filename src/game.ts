@@ -1,3 +1,4 @@
+import {designs,accents} from "./design.ts"
 import {newMarket,adjust,band} from "./pricing.ts";import type { Visit, Review, Summary } from "./demand";
 // All prices and rewards are integer centavos.
 const colors = [
@@ -83,7 +84,7 @@ Water dish|45|Pet|0`
   .map((s) => {
     const [name, p, kind, c, l] = s.split("|");
     return { name, price: +p * 100, kind, cap: +c, level: +l || 1 };
-  });
+  }).concat(accents);
 export type Point = { x: number; z: number };
 export type Bin = { sku: number; n: number; credits?:number; basement?: boolean };
 export type Delivery = {
@@ -328,7 +329,7 @@ export function legacyShop(name: string) {
     minutes: 480,
     phase: "Morning" as "Morning" | "Open" | "Closing" | "Report",
     camera: { x: 0, y: 0, z: 1 },
-    stored:[] as Fixture[],fixtures: [] as Fixture[],
+    design:designs(),stored:[] as Fixture[],fixtures: [] as Fixture[],
     boxes: [] as Bin[],
     pending: [] as Delivery[],
     racks: 2,
@@ -431,7 +432,7 @@ while(high-low>1){const m=Math.floor((high+low)/2);if(threshold(m)<=g.xp)low=m;e
 return low}
 export function upgrade8(old:Game|null){
  if(!old)return null
- old=structuredClone(old);old.stored??=[];for(const f of old.fixtures??[]){f.id??=fixture(f.type,0,0).id;f.tier??=1}
+ old=structuredClone(old);old.design??=designs();old.stored??=[];for(const f of old.fixtures??[]){f.id??=fixture(f.type,0,0).id;f.tier??=1}
  if(old.revision===8)return old
  const g=upgrade7(structuredClone(old))
  if(!g)return null
@@ -835,7 +836,7 @@ export function permitFor(type: number) {
       : collections.findIndex((c) => c.shelf === type);
 }
 export function canBuy(g: Game, type: number) {
-  if (type >= 26) return !!g.dog;
+  if (type >= 26&&type<=28) return !!g.dog;
   const id = permitFor(type);
   if ([0, 1, 2].includes(type) && !g.heritage) return false;
   if (type === 5) return g.licenses.includes(2) || g.licenses.includes(4);
