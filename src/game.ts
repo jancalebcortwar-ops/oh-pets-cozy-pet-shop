@@ -85,7 +85,7 @@ Water dish|45|Pet|0`
     return { name, price: +p * 100, kind, cap: +c, level: +l || 1 };
   });
 export type Point = { x: number; z: number };
-export type Bin = { sku: number; n: number; basement?: boolean };
+export type Bin = { sku: number; n: number; credits?:number; basement?: boolean };
 export type Delivery = {
   remaining: number;
   skus: number[];
@@ -133,7 +133,7 @@ export function deliveryStep(
   d.travel += Math.min(0.15, dt);
   if (before < time && d.travel >= time) {
     const sku = d.skus[d.done++];
-    storeBox(g, { sku, n: goods[sku].size }, d.lower);
+    storeBox(g, { sku, credits:goods[sku].size,n: goods[sku].size }, d.lower);
     notice(
       "Delivered " + d.done + " / " + d.skus.length + " · " + goods[sku].name,
     );
@@ -358,7 +358,7 @@ export type Game = ReturnType<typeof legacyShop>;
 export function fresh(name: string): Game {
   const g = legacyShop(name);
   g.log.opening = g.cash = 100000;
-  g.heritage = false;
+  g.revision=8;g.heritage = false;
   g.licenses = [0];
   g.fixtures.push({ ...fixture(12, 2, -1, 2), free: true });
   return g;
@@ -420,7 +420,23 @@ export function totals(l: Game["log"]) {
   };
 }
 
-export const level = (g: Game) => 1 + Math.floor(g.xp / 100);
+const needs=[100,150,225,325,450,600,800,1050,1350,1700]
+export function required(l:number){return needs[l-1]??1700+400*(l-10)}
+export function threshold(l:number){const n=Math.max(0,l-11);return sum(needs.slice(0,l-1))+n*1700+200*n*(n+1)}
+export function level(g:Game){if(g.revision<8)return 1+Math.floor(g.xp/100)
+let low=1,high=2
+while(threshold(high)<=g.xp&&high<1e7){low=high;high*=2}
+while(high-low>1){const m=Math.floor((high+low)/2);if(threshold(m)<=g.xp)low=m;else high=m}
+return low}
+export function upgrade8(old:Game|null){
+ if(!old)return null
+ if(old.revision===8)return old
+ const g=upgrade7(structuredClone(old))
+ if(!g)return null
+ const l=level(g)
+ g.xp=threshold(l)+Math.floor(g.xp%100*required(l)/100);g.revision=8
+ return g
+}
 export function earn(g: Game, n: number) {
   g.xp += n;
   g.log.xp += n;
@@ -463,7 +479,7 @@ export function sell(g: Game, i: number) {
   )
     return;
   const [f] = g.fixtures.splice(i, 1);
-  for (const b of f.bins) if (b.n) storeBox(g, { ...b });
+  for (const b of f.bins) if (b.n) storeBox(g, {...b,credits:0});
   g.log.resale += catalog[f.type].price * 0.75;
   g.cash += catalog[f.type].price * 0.75;
 }
@@ -512,10 +528,10 @@ export function transfer(
     if (!b.n) return false;
     let dest = g.boxes.find((d) => d.sku === b.sku && d.n < goods[b.sku].size);
     if (!dest) {
-      dest = { sku: b.sku, n: 0 };
+      dest = { sku:b.sku,n:0,credits:0 };
       storeBox(g, dest);
     }
-    dest.n++;
+    dest.credits??=dest.n;dest.n++;
     b.n--;
   } else {
     if (
@@ -528,9 +544,9 @@ export function transfer(
     b.sku = a.sku;
     if (sells(f) && !g.offered.includes(a.sku)) g.offered.push(a.sku);
     b.n++;
-    a.n--;
+    a.credits??=a.n;a.n--;
     if (!a.n) g.boxes.splice(index, 1);
-    if (g.log.stocked++ < 18) earn(g, 1);
+    if(a.credits&&a.credits>a.n){a.credits--;g.log.stocked++;earn(g,2)}
   }
   return true;
 }
@@ -675,7 +691,7 @@ export function pay(
       ? Math.round(q.total * 0.05)
       : 0;
   const xp =
-    8 + 2 * q.items.length + (q.errors ? 0 : 3) + Math.floor(bonus / 500);
+    5;
   g.queue.splice(g.queue.indexOf(q), 1);
   l.sales += q.total;
   l.bonus += bonus;
@@ -708,7 +724,7 @@ export function closeDay(g: Game) {
   g.log.repaid = Math.min(g.debt, Math.max(0, g.cash - 69000));
   g.debt -= g.log.repaid;
   g.cash -= g.log.repaid;
-  g.phase = "Report";
+  if(g.log.served||g.log.orders||g.log.services)earn(g,15);g.phase = "Report";
 }
 export function basketSize(g: Game) {
   const lv = level(g);

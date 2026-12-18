@@ -87,7 +87,7 @@ export function office(
               "</p>",
           )
           .join("")) +
-    "<h4>Daily missions · 15 XP each</h4>" +
+    "<h4>Daily missions · 20 XP each</h4>" +
     tasks(g)
       .map(([name, done], i) =>
         B(
@@ -132,7 +132,7 @@ export function manage(g: Game, id: string, say: (s: string) => void) {
     const [name, done] = tasks(g)[i];
     if (done && !g.log.claims.includes(name)) {
       g.log.claims.push(name);
-      earn(g, 15);
+      earn(g, 20);
     }
   } else say("Check funds and team capacity");
 }
@@ -267,7 +267,7 @@ export function staffTick(
   ] as const)
     if (done && !g.awards.includes(title)) {
       g.awards.push(title);
-      earn(g, 20);
+      earn(g, 50);
       changed = true;
     }
   for (const w of team.keys()) if (!g.staff.includes(w)) resetStaff(w);

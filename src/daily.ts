@@ -45,7 +45,7 @@ export function wipe(g: Game, p: Patch, mask: number) {
   g.dirt.splice(g.dirt.indexOf(p), 1);
   g.log.cleaned++;
   g.clean = !g.dirt.length;
-  earn(g, 4);
+  earn(g, 2);
   return true;
 }
 export const happy = (g: Game) =>
@@ -57,9 +57,9 @@ export function care(g: Game, id: string) {
     const b = g.boxes.find((b) => b.n && [0, 3, 26].includes(b.sku));
     if (!b || d.food >= 100) return false;
     g.log.care += goods[b.sku].cost;
-    g.log.fed++;
+    if(d.food<=65){earn(g,3);g.log.fed++}
     d.food = 100;
-    if (!--b.n) g.boxes.splice(g.boxes.indexOf(b), 1);
+    if(b.credits)b.credits--;if (!--b.n) g.boxes.splice(g.boxes.indexOf(b), 1);
   } else if (id === "water") {
     if (d.water >= 100) return false;
     d.water = 100;
@@ -121,7 +121,7 @@ export function collectReward(g: Game, id: string) {
   } else {
     if (!g.savedRewards.includes(id)) return false;
     const amount = id.startsWith("life") ? 10000 : 2000;
-    g.log.rewards += amount;
+    earn(g,id.startsWith("life")?50:20);g.log.rewards += amount;
     g.cash += amount;
     g.savedRewards.splice(g.savedRewards.indexOf(id), 1);
   }

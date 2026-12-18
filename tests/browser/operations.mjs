@@ -27,10 +27,10 @@ const click = async (id) => {
 };
 const shot = async (name) => {
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: "docs/v07/" + name + ".jpg", quality: 90 });
+  await page.screenshot({ path: "test-results/operations/" + name + ".jpg", quality: 90 });
 };
 const state = () =>
-  page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v7")));
+  page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
 async function load(g) {
   if (page) await page.close();
   page = await browser.newPage({
@@ -46,8 +46,8 @@ async function load(g) {
     d.accept(d.type() === "prompt" ? "Maple" : undefined),
   );
   await page.addInitScript((g) => {
-    if (!localStorage.getItem("ohpets.v7"))
-      localStorage.setItem("ohpets.v7", JSON.stringify(g));
+    if (!localStorage.getItem("ohpets.v8"))
+      localStorage.setItem("ohpets.v8", JSON.stringify(g));
   }, g);
   await page.goto("http://localhost:4207/oh-pets-cozy-pet-shop/");
   await click("continue");
@@ -100,7 +100,7 @@ try {
     }
   }
   const shop = fresh("Maple & Co.");
-  shop.xp = 900;
+  shop.xp = 5050;
   shop.log.opening = shop.cash = 2000000;
   for (const i of [1, 3, 4, 7, 8]) assert.ok(license(shop, i));
   for (const [index, type] of [19, 4, 21, 5, 8].entries()) {

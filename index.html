@@ -38,35 +38,13 @@
         transition: opacity 0.4s;
         overflow: hidden;
       }
-      #boot svg {
-        width: min(86vw, 114vh);
-        height: 56vh;
-        overflow: visible;
-      }
-      #boot .puppy,
-      #boot .wag,
-      #boot .blink,
-      #boot .mark,
-      #boot .dust {
-        transform-box: fill-box;
-        transform-origin: center;
-        animation: bob 3s ease-in-out infinite alternate;
-      }
-      #boot .puppy,
-      #boot .wag {
-        transform-origin: top;
-        animation: swing 0.82s ease-in-out infinite alternate;
-      }
-      #boot .wag {
-        transform-origin: bottom;
-      }
-      #boot .blink {
-        animation: wink 3.2s infinite;
-      }
-      #boot .dust {
-        animation-duration: 2s;
-        opacity: 0.27;
-      }
+#boot img{height:min(50vh,55vw);border-radius:23%;margin-bottom:3vh;filter:drop-shadow(0 1vh 1vh #31604d40);animation:drift 2.8s ease-in-out infinite alternate}
+#boot svg{width:12vh;position:absolute;left:16%;top:28%;opacity:.17;animation:drift 3s ease-in-out infinite alternate}
+#boot svg+svg{left:auto;right:15%;top:53%;animation-delay:-1.4s}
+@keyframes drift{to{transform:translateY(-2vh) rotate(3deg)}}
+#boot.busy #progress{width:34%!important;animation:sweep 1s infinite alternate}
+@keyframes sweep{to{transform:translateX(190%)}}
+#tip{margin-top:2vh;font-size:2.8vh}
       #boot small {
         position: absolute;
         bottom: 4%;
@@ -128,155 +106,19 @@
       }
     </style>
     <div id="boot">
-      <svg
-        viewBox="0 0 640 300"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-label="Oh! Pets Cozy Pet Shop"
-      >
-        <defs>
-          <g id="pad" fill="#489c8a">
-            <ellipse cy="8" rx="16" ry="11" />
-            <circle cx="-18" cy="-3" r="5" />
-            <circle cx="-7" cy="-13" r="6" />
-            <circle cx="7" cy="-13" r="6" />
-            <circle cx="18" cy="-3" r="5" />
-          </g>
-          <g id="face">
-            <g class="blink" fill="#472d38">
-              <ellipse cx="-22" rx="6" ry="8" />
-              <ellipse cx="22" rx="6" ry="8" />
-              <g fill="white">
-                <circle cx="-24" cy="-3" r="2.4" />
-                <circle cx="20" cy="-3" r="2.4" />
-              </g>
-            </g>
-            <g fill="#ff908c">
-              <ellipse cx="-36" cy="11" rx="8" ry="4" />
-              <ellipse cx="36" cy="11" rx="8" ry="4" />
-            </g>
-            <path
-              d="M-12 14Q-6 22 0 12Q6 22 12 14"
-              fill="none"
-              stroke="#492d32"
-              stroke-width="3"
-              stroke-linecap="round"
-            />
-            <ellipse cy="8" rx="6" ry="4" fill="#512b37" />
-          </g>
-        </defs>
-        <g class="dust">
-          <use href="#pad" transform="translate(91 55) rotate(22)" />
-          <use
-            href="#pad"
-            transform="translate(553 74) rotate(-16) scale(1.4)"
-          />
-          <use href="#pad" transform="translate(35 224) rotate(-20)" />
-          <use
-            href="#pad"
-            transform="translate(606 245) rotate(26) scale(.78)"
-          />
-        </g>
-        <g
-          transform="translate(257 91)"
-          stroke="#503639"
-          stroke-width="4"
-          stroke-linejoin="round"
-        >
-          <path
-            class="wag"
-            d="M-45 47Q-104 41 -82 5"
-            stroke="#826795"
-            stroke-width="16"
-            stroke-linecap="round"
-            fill="none"
-          />
-          <path
-            d="M-52 -5L-50 -56L-18 -32Q0 -38 18 -32L51 -56L52 -4Q64 51 0 51Q-63 50 -52 -5Z"
-            fill="#a193bf"
-          />
-          <path
-            d="M-44 -42L-27 -29L-44 -21M44 -42L27 -29L44 -21"
-            fill="#ffbeb1"
-            stroke="none"
-          />
-          <ellipse cy="15" rx="31" ry="20" stroke="none" fill="#ffece0" />
-          <use href="#face" stroke="none" />
-        </g>
-        <g transform="translate(379 88)" stroke="#503639" stroke-width="4">
-          <ellipse rx="53" ry="49" fill="#ffbd61" />
-          <g class="puppy" fill="#bd643b">
-            <ellipse
-              cx="49"
-              cy="-9"
-              rx="18"
-              ry="34"
-              transform="rotate(-22 49 -9)"
-            />
-            <ellipse
-              cx="-49"
-              cy="-9"
-              rx="18"
-              ry="34"
-              transform="rotate(22 -49 -9)"
-            />
-          </g>
-          <ellipse cy="16" rx="26" ry="19" fill="#fff3d9" stroke="none" />
-          <use href="#face" stroke="none" />
-        </g>
-        <g
-          class="mark"
-          font-family="Fredoka,Arial Rounded MT Bold,sans-serif"
-          text-anchor="middle"
-          stroke-linejoin="round"
-          font-weight="bold"
-        >
-          <text
-            x="320"
-            y="207"
-            font-size="101"
-            stroke="#fffdf2"
-            stroke-width="18"
-          >
-            Oh! Pets
-          </text>
-          <text
-            x="320"
-            y="207"
-            font-size="101"
-            fill="#5dd3b2"
-            stroke="#553b37"
-            stroke-width="10"
-            paint-order="stroke"
-          >
-            Oh!
-            <tspan fill="#ff9a72">Pets</tspan>
-          </text>
-          <rect
-            x="186"
-            y="223"
-            width="268"
-            height="51"
-            rx="25"
-            fill="#ffd673"
-            stroke="#634236"
-            stroke-width="4"
-          />
-          <text x="320" y="258" font-size="30" fill="#59392e">
-            Cozy Pet Shop
-          </text>
-        </g>
-      </svg>
-      <div>A little shop, a lot of happiness.</div>
+<img id="official" src="/ohpets-icon.png" alt="Oh! Pets · Cozy Pet Shop" fetchpriority="high">
+<svg viewBox="0 0 50 50" fill="currentColor"><ellipse cx="25" cy="34" rx="15" ry="11"/><circle cx="7" cy="20" r="6"/><circle cx="18" cy="10" r="6"/><circle cx="32" cy="10" r="6"/><circle cx="43" cy="20" r="6"/></svg><svg viewBox="0 0 50 50" fill="currentColor"><ellipse cx="25" cy="34" rx="15" ry="11"/><circle cx="7" cy="20" r="6"/><circle cx="18" cy="10" r="6"/><circle cx="32" cy="10" r="6"/><circle cx="43" cy="20" r="6"/></svg>      <div>A little shop, a lot of happiness.</div>
       <div id="meter"><div id="progress"></div></div>
       <div id="stage" role="status">Preparing your pet shop… 0%</div>
-      <button id="retry" hidden onclick="location.reload()">Retry</button
-      ><small>v0.7</small>
+      <div id="tip"></div><button id="retry" hidden onclick="location.reload()">Retry</button
+      ><small>v0.8</small>
     </div>
     <script>
-      try {
+document.getElementById("tip").textContent=["Hold a shelf row to unpack one item at a time.","Check tomorrow’s demand before ordering.","Save a box of dry food for your pup.","Try a new finish before buying."][Math.floor(Math.random()*4)]
+ try {
         if (
           JSON.parse(
-            localStorage.getItem("ohpets.options7") ??
+            localStorage.getItem("ohpets.options8")??localStorage.getItem("ohpets.options7") ??
               localStorage.getItem("ohpets.options"),
           )?.reducedEffects === "On"
         )

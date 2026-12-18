@@ -4,7 +4,7 @@ import {
   fresh,
   legacyShop,
   upgrade7,
-  level,
+  threshold,
   fixture,
   place,
   valid,
@@ -85,7 +85,7 @@ test("₱1,000 starter can turn a profit without rewards or selling the free til
 });
 test("power and prepaid wages settle once with a loss", () => {
   const g = fresh("Cozy");
-  g.xp = 400;
+  g.xp = threshold(5);
   assert.ok(hire(g, 0));
   const cash = g.cash;
   g.phase = "Open";
@@ -103,7 +103,7 @@ test("licensed displays are separate purchases and reject other collections", ()
     const g = fresh("Beans");
     g.cash = 5000000;
     if (id) {
-      g.xp = (a.level - 1) * 100 - 1;
+      g.xp = threshold(a.level)-1;
       assert.equal(license(g, id), false);
       g.xp++;
       assert.equal(licensed(g, a.ids[0]), false);
@@ -122,7 +122,7 @@ test("parallel lanes, non-overlapping queues, preserved layout and gated expansi
   g.cash = 10000000;
   assert.equal(canBuy(g, 20), false);
   assert.equal(expand(g, 0), false);
-  g.xp = 400;
+  g.xp = threshold(5);
   assert.ok(place(g, fixture(20, -1, -2, 2)));
   assert.equal(valid([...g.fixtures, fixture(12, 2, 2)]), false);
   const layout = roundtrip(g.fixtures);
@@ -201,7 +201,7 @@ test("v6 cash, reservations, existing mixed shelves and split licenses survive",
 import { stations, rotateStation, borrow } from "../src/game.ts";
 test("one counter per assigned cashier and free handoff to Express", () => {
   const g = fresh("Shift");
-  g.xp = 400;
+  g.xp = threshold(5);
   g.cash = 300000;
   assert.ok(place(g, fixture(20, -1, -2, 2)));
   assert.ok(hire(g, 0));

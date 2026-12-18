@@ -20,7 +20,7 @@ import {
   happy,
   styles,
 } from "./daily";
-import { upgrade7, clockStep, totals } from "./game";
+import {required,threshold,upgrade8, clockStep, totals } from "./game";
 import { icon } from "./icons";
 import { lighting } from "./art";
 import { type Worker, collections, licensed } from "./game";
@@ -87,11 +87,11 @@ import {
 import { frame, controls, home, clamp } from "./camera";
 import { life, names } from "./life";
 import { checkout } from "./till";
-import { rustle, sound, settings, configure } from "./sound";
+import {mix, rustle, sound, settings, configure } from "./sound";
 import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
-  key = "ohpets.v7";
+  key = "ohpets.v8";
 const read = (k: string) => {
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
@@ -101,11 +101,11 @@ const read = (k: string) => {
 };
 const legacy = read("ohpets.v1");
 let saved: Game | null =
-    upgrade7(read(key) ?? read("ohpets.v5")) ??
+    upgrade8(read(key)??read("ohpets.v7")??read("ohpets.v5")??
     migrateTeam(
       read("ohpets.v4") ??
         upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
-    ),
+    )),
   g = saved ?? fresh("Pawberry Pets");
 let mode = "menu",
   modal = "",
@@ -206,7 +206,7 @@ async function progress(next: string) {
   document.getElementById("progress")!.style.width = percentage + "%";
   await new Promise(requestAnimationFrame);
 }
-await progress("Checking your saved progress");
+await (document.getElementById("official") as HTMLImageElement).decode();await progress("Checking your saved progress");
 if (
   saved &&
   (!Array.isArray(saved.fixtures) ||
@@ -351,7 +351,8 @@ function switchTo(next: string) {
   draw();
 }
 function start(game: Game) {
-  g = game;
+  if(mode==="menu"){boot.classList.add("busy");boot.style.opacity="1";boot.querySelector("#stage")!.textContent="Opening "+game.name+"…";document.body.append(boot);requestAnimationFrame(()=>requestAnimationFrame(()=>boot.style.opacity="0"))}
+ g=game;
   dog.reset(g);
   cleaner.begin();
   collecting = !!g.phone?.accepted;
@@ -453,7 +454,7 @@ function drag(x: number, y: number) {
     if (cleaner.scrub(g, x, y, t)) {
       sound(915);
       burst();
-      say("Sparkling clean · +4 XP");
+      say("Sparkling clean · +2 XP");
       switchTo("shop");
     } else updateText(document.querySelector("#coverage"), coverage());
     return true;
@@ -771,7 +772,7 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.7", "light") +
+      B("settings", "Settings · v0.8", "light") +
       "</div>";
   else if (mode === "mop" || mode === "petting")
     s =
@@ -938,7 +939,7 @@ function draw() {
       '</span></div><div class="chip">Lv ' +
       level(g) +
       " · " +
-      (g.xp % 100) +
+      (g.xp-threshold(level(g)))+"/"+required(level(g))+'<progress style="width:3rem" value="'+(g.xp-threshold(level(g)))+'" max="'+required(level(g))+'"></progress>' +
       ' XP</div><div class="chip">★ ' +
       g.rating.toFixed(1) +
       '</div><div class="chip cash">' +
@@ -1306,7 +1307,7 @@ function dialog() {
   if (modal === "settings")
     return panel(
       back +
-        "<h3>Settings · v0.7</h3>" +
+        "<h3>Settings · v0.8</h3>" +
         settingsPanel() +
         B("importSave", "Import", "light") +
         (saved
@@ -1534,7 +1535,7 @@ ui.onclick = (e) => {
   if (id === "resetGame") {
     if (
       !confirm(
-        "Start a new shop? Your previous V0.7 save will be backed up locally.",
+        "Start a new shop? Your previous V0.8 save will be backed up locally.",
       )
     )
       return;
@@ -1950,7 +1951,7 @@ await progress("Ready!");
 switchTo("menu");
 boot.style.opacity = "0";
 boot.style.pointerEvents = "none";
-setTimeout(() => boot.remove(), 430);
+boot.addEventListener("transitionend",()=>{if(boot.style.opacity==="0")boot.remove()});
 engine.runRenderLoop(() => {
   const now = performance.now() / 1000;
   if (document.hidden || (settings.battery === "On" && now - last < 0.04))
@@ -2612,7 +2613,7 @@ function activities() {
 }
 function settingsPanel() {
   const groups: Record<string, string[]> = {
-    Audio: ["musicEnabled", "music", "soundEnabled", "effects"],
+    Audio: ["master","musicEnabled", "music", "soundEnabled", "effects"],
     Gameplay: [
       "difficulty",
       "window",
@@ -2621,7 +2622,7 @@ function settingsPanel() {
       "notifications",
       "bubbles",
     ],
-    Device: [
+    Device: ["brightness",
       "quality",
       "battery",
       "reducedEffects",
@@ -2654,7 +2655,7 @@ function settingsPanel() {
               const v = settings[k as keyof typeof settings];
               return row(
                 labels[k] ?? k,
-                k === "music" || k === "effects"
+                ["master","music","effects","brightness"].includes(k)
                   ? '<input aria-label="' +
                       k +
                       '" type="range" id="' +
@@ -2673,9 +2674,9 @@ function settingsPanel() {
 }
 ui.oninput = (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.id === "effects" || el.id === "music") {
+  if(el.id==="master"||el.id==="brightness"||el.id==="effects" || el.id === "music") {
     settings[el.id] = Number(el.value);
-    localStorage.setItem("ohpets.options7", JSON.stringify(settings));
+    mix();localStorage.setItem("ohpets.options8", JSON.stringify(settings));
   }
 };
 function importSave() {
@@ -2697,10 +2698,10 @@ function importSave() {
           throw Error();
         return v;
       });
-      const loaded = upgrade7(data);
+      const loaded = upgrade8(data);
       if (
         !loaded ||
-        loaded.revision !== 7 ||
+        loaded.revision !== 8 ||
         typeof loaded.name !== "string" ||
         !Number.isSafeInteger(loaded.cash) ||
         !["Morning", "Open", "Closing", "Report"].includes(loaded.phase) ||
