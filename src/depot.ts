@@ -1,3 +1,4 @@
+import { pallet, trim, shadow } from "./art";
 import {
   node,
   person,
@@ -12,6 +13,7 @@ import {
   mint,
   pine,
   gold,
+  ink,
   type N,
 } from "./art";
 import { crate } from "./shop";
@@ -20,7 +22,28 @@ export function depot(shop: N) {
   const p = node(null);
   box(p, 0, -0.15, 0, 15, 0.3, 11, "#eabf87");
   for (let i = -7; i <= 7; i++)
-    box(p, i, 0, 0, 0.986, 0.018, 10, i % 2 ? "#ecc399" : "#f6d1a0");
+    box(p, i, 0, 0, 0.986, 0.018, 10, i % 2 ? "#c5c5be" : "#cecec3");
+  for (let j = -5; j <= 5; j++)
+    box(p, 0, 0.011, j, 14, 0.004, 0.014, "#9c9a94");
+  for (const j of [-1, 1]) {
+    pot(
+      p,
+      0,
+      3.78 + j * 0.139,
+      3.43,
+      0.133,
+      13,
+      j < 0 ? "#678299" : wood,
+    ).rotation.z = Math.PI / 2;
+    for (let k = -3; k <= 3; k++)
+      pot(p, k * 1.98, 3.78 + j * 0.139, 3.43, 0.18, 0.098, ink).rotation.z =
+        Math.PI / 2;
+    trim(p, j * 3, 3.43, 1.31, 2.12, 0.227, 0.43, "#617c91");
+    trim(p, j * 3, 3.36, 1.164, 1.95, 0.132, 0.26, "#fff1ac");
+    box(p, j * 4.44, 0.015, -2, 0.059, 0.007, 1.44, gold);
+  }
+  for (let j = -8; j <= 8; j++)
+    box(p, j * 0.529, 0.017, -1.27, 0.27, 0.009, 0.065, gold);
   box(p, 0, 3, 4, 15, 6, 0.2, "#a8d6bf");
   for (const i of [-1, 1]) {
     box(p, i * 6.5, 3, 0, 0.2, 6, 11, "#84bcae");
@@ -41,6 +64,13 @@ export function depot(shop: N) {
     box(a, 0, 1.44, 0, 1.94, 2.88, 0.19, oak);
     for (const side of [-1, 1])
       box(a, side * 0.44, 1.32, -0.13, 0.852, 2.48, 0.09, mint);
+    for (const k of [-1, 1]) {
+      trim(a, k * 0.833, 1.29, -0.196, 0.096, 2.46, 0.075, milk);
+      trim(a, k * 0.29, 2.013, -0.211, 0.29, 0.53, 0.048, ink);
+      trim(a, k * 0.29, 2.013, -0.248, 0.241, 0.478, 0.05, "#98ccdc");
+    }
+    trim(a, 0.78, 1.18, -0.233, 0.158, 0.332, 0.062, ink);
+    pot(a, 0.78, 1.22, -0.28, 0.089, 0.043, gold).rotation.x = 1.571;
     box(a, 0, 2.65, -0.24, 1.9, 0.48, 0.15, pine);
     label(
       a,
@@ -72,21 +102,53 @@ export function depot(shop: N) {
     rack = node(p);
     for (let i = 0; i < g.racks; i++) {
       const r = node(rack, -2.68 + 3.27 * i, 0, 1.9);
-      for (const x of [-1.51, 1.51]) box(r, x, 1.37, 0, 0.14, 2.74, 1.18, oak);
+      for (const x of [-1.51, 1.51])
+        box(r, x, 1.37, 0, 0.14, 2.74, 1.18, "#556f88");
       for (let k = 0; k < 4; k++)
         box(r, 0, 0.16 + k * 0.82, 0, 3.08, 0.12, 1.18, wood);
-      box(r, 0, 2.66, -0.57, 2.96, 0.36, 0.08, pine);
-      label(r, 0, 2.66, -0.63, 2.55, 0.3, "Reserve " + (i + 1), milk);
+      for (const side of [-1, 1]) {
+        trim(r, side * 1.515, 0.139, 0, 0.198, 0.278, 1.28, gold);
+        for (let k = 0; k < 8; k++)
+          box(
+            r,
+            side * 1.51,
+            0.326 + k * 0.288,
+            -0.606,
+            0.045,
+            0.09,
+            0.031,
+            ink,
+          );
+      }
+      for (let k = 0; k < 4; k++)
+        box(r, 0, 0.166 + k * 0.82, -0.614, 3.014, 0.096, 0.071, gold);
+      shadow(r, 0, 0, 4.38, 2.16);
+      box(r, 0, 2.81, -0.75, 2.96, 0.36, 0.08, pine);
+      label(
+        r,
+        0,
+        2.81,
+        -0.85,
+        2.55,
+        0.3,
+        "Bay " +
+          (i + 1) +
+          "    •    " +
+          units.slice(i * 6, i * 6 + 6).length +
+          "/6",
+        milk,
+      );
     }
     units.slice(0, 18).forEach(({ b, i }, j) => {
       const placed = j < g.racks * 6;
       const idx = j - g.racks * 6;
+      if (!placed) pallet(rack, -3.8 + idx * 1.48, -1.85);
       const a = node(
         rack,
         placed
           ? -3.4 + Math.floor(j / 6) * 3.27 + (j % 2) * 1.48
           : -3.8 + idx * 1.48,
-        placed ? 0.23 + Math.floor((j % 6) / 2) * 0.82 : 0.04,
+        placed ? 0.23 + Math.floor((j % 6) / 2) * 0.82 : 0.14,
         placed ? 1.9 : -1.85,
         "b" + i,
       );
@@ -117,6 +179,7 @@ export function depot(shop: N) {
     }
 
     worker.walk(t, true);
+    if (carry.isEnabled()) worker.reach(1.31);
     const pos = worker.root.position;
     if (lower) pos.set(-4.92, 0, 3 - (travel - 2.5) * 1.6);
     else

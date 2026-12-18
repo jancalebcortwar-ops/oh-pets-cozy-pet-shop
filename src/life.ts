@@ -1,3 +1,4 @@
+import { sound } from "./sound";
 import {
   node,
   person,
@@ -44,6 +45,7 @@ export function walker(n: N, id: number, outfit?: number[]) {
   root.scaling.setAll(0.85 + (id % 4) * 0.035);
   let tile: Point = entry,
     route: Point[] = [];
+  let foot = 0;
   function routeTo(g: Game, end: Point) {
     const r = path(g.fixtures, tile, end);
     if (r) route = r;
@@ -66,6 +68,10 @@ export function walker(n: N, id: number, outfit?: number[]) {
     step(dt: number, t: number, speed = 2.6) {
       model.walk(t, !!route.length);
       if (!route.length) return true;
+      if ((foot -= dt) < 0 && root.isEnabled()) {
+        foot = 0.41;
+        sound(102, 0.049, false, 0.085);
+      }
       const delta = world(route[0]).subtract(root.position),
         len = delta.length();
       root.rotation.y = Math.atan2(-delta.x, -delta.z);
@@ -246,6 +252,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         changed();
       } else if (a.phase === "reach") {
         a.wait -= dt;
+        a.model.reach(0.72 + Math.max(0, a.wait) * 1.58);
         if (a.q) {
           a.product.position.set(
             0,

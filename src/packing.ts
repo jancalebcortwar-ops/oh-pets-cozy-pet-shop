@@ -124,6 +124,7 @@ export function packing(shop: N) {
     worker.root.rotation.y =
       Math.atan2(a.x - b.x, a.z - b.z) + (out ? Math.PI : 0);
     worker.walk(t, true);
+    if (out) worker.reach(1.28);
     parcel.setEnabled(out);
     return offset < 1.4;
   }

@@ -35,11 +35,11 @@ export function configure(k: string) {
 }
 let ac: AudioContext | undefined,
   step = 0;
-export function sound(freq: number, len = 0.14, music = false) {
+export function sound(freq: number, len = 0.14, music = false, volume = 1) {
   if (document.hidden || !window.AudioContext) return;
   const a = (ac ??= new AudioContext());
   if (a.state === "suspended") void a.resume();
-  const v = music ? settings.music : settings.effects;
+  const v = (music ? settings.music : settings.effects) * volume;
   if (!v) return;
   const o = a.createOscillator(),
     g = a.createGain(),
@@ -62,3 +62,31 @@ setInterval(() => {
     if (n) sound(n, 1.26, true);
   }
 }, 580);
+
+// Filtered noise uses one shared buffer. Audio is activated by the first gesture.
+let noise: AudioBuffer | undefined;
+export function rustle(frequency: number, duration: number, volume = 0.12) {
+  if (!ac || !settings.effects || document.hidden) return;
+  if (!noise) {
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  const src = ac.createBufferSource(),
+    filter = ac.createBiquadFilter(),
+    gain = ac.createGain(),
+    t = ac.currentTime;
+  src.buffer = noise;
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(frequency, t);
+  filter.frequency.exponentialRampToValueAtTime(frequency * 0.56, t + duration);
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(
+    (volume * settings.effects) / 100,
+    t + 0.018,
+  );
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  src.connect(filter).connect(gain).connect(ac.destination);
+  src.start(t);
+  src.stop(t + duration);
+}

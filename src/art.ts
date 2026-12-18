@@ -93,7 +93,12 @@ export function ball(
   return paint(
     CreateSphere(
       "",
-      { segments: 5, diameterX: w, diameterY: h, diameterZ: d },
+      {
+        segments: Math.max(w, h, d) < 0.3 ? 1 + detail : 3 + detail * 2,
+        diameterX: w,
+        diameterY: h,
+        diameterZ: d,
+      },
       scene,
     ),
     p,
@@ -116,7 +121,12 @@ export function pot(
   return paint(
     CreateCylinder(
       "",
-      { diameterTop: w, diameterBottom: w * t, height: h, tessellation: 16 },
+      {
+        diameterTop: w,
+        diameterBottom: w * t,
+        height: h,
+        tessellation: 10 + detail * 4,
+      },
       scene,
     ),
     p,
@@ -131,7 +141,7 @@ export function pack(p: N) {
   const groups = new Map<unknown, Mesh[]>();
   for (const n of p.getChildren()) {
     if (n instanceof N && !(n instanceof Mesh)) pack(n);
-    if (!(n instanceof Mesh)) continue;
+    if (!(n instanceof Mesh) || n.instances?.length) continue;
     const a = groups.get(n.material) ?? [];
     a.push(n);
     groups.set(n.material, a);
@@ -172,6 +182,7 @@ export function shadow(
   d: number,
   y = 0.018,
 ) {
+  if (!detail && y > 0.05) return;
   const b = CreatePlane("", { width: w, height: d }, scene);
   b.parent = p;
   b.rotation.x = Math.PI / 2;
@@ -228,46 +239,173 @@ export function paw(
       c,
     ).rotation.z = -i * 0.32;
 }
+export function sticker(
+  p: N,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  i: number,
+) {
+  const a = goods[i];
+  return print(
+    p,
+    x,
+    y,
+    z,
+    w,
+    h,
+    "sku" + i,
+    (c) => {
+      const cat = a.cat === "Cat" || [8, 9, 11, 13, 14, 16, 18, 25].includes(i);
+      c.fillStyle = a.color;
+      c.fillRect(0, 0, 256, 256);
+      for (let j = 0; j < 18; j++) {
+        c.fillStyle = "#ffffff46";
+        c.beginPath();
+        c.arc((j * 71) % 256, (j * 31) % 256, 7, 0, 7);
+        c.fill();
+      }
+      c.fillStyle = milk;
+      c.beginPath();
+      c.roundRect(7, 7, 242, 53, 16);
+      c.fill();
+      c.font = "700 39px Fredoka";
+      c.textAlign = "center";
+      c.fillStyle = ink;
+      c.fillText(a.name, 128, 45, 226);
+      c.save();
+      c.translate(0, 6);
+      mascot(c, cat);
+      c.restore();
+      c.fillStyle = pine;
+      c.fillRect(0, 207, 256, 49);
+      c.font = "700 25px Fredoka";
+      c.fillStyle = milk;
+      c.fillText(
+        (i >= 26 ? "GOURMET" : a.cat.toUpperCase()) + "  •  OH! PETS",
+        128,
+        240,
+        234,
+      );
+    },
+    detail ? 256 : 128,
+  );
+}
 export function bag(p: N, x: number, y: number, z: number, i: number) {
-  const c = goods[i].color;
-  const shape = goods[i].shape;
-  if (shape === "ball" || shape === "bowl") {
-    if (shape === "ball") ball(p, x, y + 0.22, z, 0.4, 0.4, 0.4, c);
-    else pot(p, x, y + 0.13, z, 0.41, 0.24, c, 0.75);
-    paw(p, x, y + 0.18, z - 0.2, 0.16, milk);
+  const { shape, color: c } = goods[i];
+  if (i === 25) {
+    trim(p, x, y + 0.04, z, 0.39, 0.08, 0.33, mint);
+    pot(p, x, y + 0.29, z, 0.15, 0.44, wood);
+    for (let j = 0; j < 6; j++)
+      pot(p, x, y + 0.1 + j * 0.07, z, 0.16, 0.019, milk);
+    trim(p, x, y + 0.54, z, 0.35, 0.06, 0.29, c);
+    return;
+  }
+  if (i === 23) {
+    trim(p, x, y + 0.16, z, 0.41, 0.32, 0.3, c);
+    trim(p, x, y + 0.15, z - 0.16, 0.3, 0.22, 0.03, ink);
+    for (let k = -2; k <= 2; k++)
+      box(p, x + k * 0.052, y + 0.15, z - 0.18, 0.012, 0.2, 0.01, milk);
+    trim(p, x, y + 0.35, z, 0.18, 0.074, 0.055, oak);
+    return;
+  }
+  if ((i >= 17 && i <= 19) || i === 24) {
+    trim(p, x, y + 0.259, z, 0.38, 0.517, 0.066, milk);
+    if (i === 24) {
+      trim(p, x, y + 0.19, z - 0.066, 0.065, 0.28, 0.061, wood);
+      ball(p, x, y + 0.36, z - 0.066, 0.225, 0.232, 0.07, c);
+      for (let j = -2; j <= 2; j++)
+        trim(p, x + 0.032 * j, y + 0.36, z - 0.105, 0.012, 0.117, 0.012, milk);
+    } else {
+      for (let j = 0; j < 14; j++) {
+        const t = (j * Math.PI) / 7;
+        box(
+          p,
+          x + 0.138 * Math.cos(t),
+          y + 0.283 + 0.14 * Math.sin(t),
+          z - 0.07,
+          0.047,
+          0.076,
+          0.049,
+          c,
+        ).rotation.z = t;
+      }
+      trim(p, x, y + 0.13, z - 0.095, 0.108, 0.08, 0.055, gold);
+      if (i === 19)
+        trim(
+          p,
+          x + 0.063,
+          y + 0.25,
+          z - 0.116,
+          0.04,
+          0.264,
+          0.04,
+          c,
+        ).rotation.z = 0.34;
+    }
+    label(p, x, y + 0.045, z - 0.041, 0.32, 0.08, goods[i].name);
+    return;
+  }
+  if (shape === "ball") {
+    ball(p, x, y + 0.2, z, 0.39, 0.39, 0.39, c);
+    pot(p, x, y + 0.2, z, 0.397, 0.061, milk);
+    paw(p, x, y + 0.21, z - 0.198, 0.144, pine);
+    if (i === 16)
+      ball(p, x + 0.082, y + 0.404, z, 0.08, 0.2, 0.068, pink).rotation.z =
+        -0.53;
+    return;
+  }
+  if (shape === "bowl") {
+    pot(p, x, y + 0.097, z, 0.405, 0.174, c, 1.02);
+    pot(
+      p,
+      x,
+      y + 0.189,
+      z,
+      0.352,
+      0.018,
+      i === 20 ? wood : i === 21 ? "#81ccf1" : milk,
+    );
+    if (i === 22) ball(p, x, y + 0.213, z, 0.36, 0.13, 0.334, milk);
+    if (i === 20)
+      for (let j = -1; j <= 1; j++)
+        ball(p, x + j * 0.079, y + 0.22, z, 0.09, 0.09, 0.09, oak);
+    paw(p, x, y + 0.103, z - 0.203, 0.124, milk);
     return;
   }
   if (shape === "can" || shape === "bottle") {
-    const h = shape === "can" ? 0.34 : 0.49;
-    pot(p, x, y + h / 2, z, 0.33, h, c);
-    pot(p, x, y + h, z, shape === "can" ? 0.35 : 0.18, 0.08, milk);
-    paw(p, x, y + h * 0.6, z - 0.17, 0.2, milk);
-    label(p, x, y + 0.09, z - 0.18, 0.28, 0.08, goods[i].name);
+    const can = shape === "can",
+      h = can ? 0.343 : i < 12 ? 0.39 : 0.468;
+    pot(p, x, y + h / 2, z, 0.34, h, c);
+    pot(p, x, y + 0.023, z, 0.35, 0.041, milk);
+    pot(
+      p,
+      x,
+      y + h,
+      z,
+      can ? 0.35 : i < 12 ? 0.31 : 0.175,
+      0.066,
+      can ? "#b3c6c3" : milk,
+    );
+    if (can) {
+      pot(p, x, y + h + 0.034, z, 0.305, 0.011, "#dee6de");
+      trim(p, x, y + h + 0.049, z, 0.085, 0.018, 0.144, oak);
+    } else if (i >= 12) {
+      pot(p, x, y + h + 0.072, z, 0.075, 0.093, pine);
+      trim(p, x + 0.052, y + h + 0.12, z, 0.166, 0.034, 0.055, pine);
+    }
+    sticker(p, x, y + h * 0.49, z - 0.171, 0.258, h * 0.81, i);
     return;
   }
-  if (shape === "box") {
-    box(p, x, y + 0.29, z, 0.39, 0.56, 0.32, c);
-    box(p, x, y + 0.53, z, 0.4, 0.06, 0.33, milk);
-    paw(p, x, y + 0.35, z - 0.17, 0.29, milk);
-    label(p, x, y + 0.12, z - 0.17, 0.36, 0.1, goods[i].name);
-    return;
-  }
-  if (shape === "pouch") {
-    box(p, x, y + 0.2, z, 0.38, 0.4, 0.15, c);
-    box(p, x, y + 0.39, z, 0.41, 0.04, 0.16, milk);
-    paw(p, x, y + 0.25, z - 0.08, 0.22, milk);
-    label(p, x, y + 0.08, z - 0.08, 0.36, 0.1, goods[i].name);
-    return;
-  }
-  box(p, x, y + 0.29, z, 0.39, 0.56, 0.23, c);
-  box(p, x, y + 0.57, z, 0.42, 0.055, 0.19, milk);
-  box(p, x, y + 0.07, z, 0.4, 0.07, 0.24, milk);
-  ball(p, x, y + 0.355, z - 0.117, 0.27, 0.26, 0.03, milk);
-  paw(p, x, y + 0.355, z - 0.14, 0.21, c);
-  label(p, x, y + 0.156, z - 0.13, 0.35, 0.091, goods[i].name, ink);
-  box(p, x, y + 0.523, z - 0.119, 0.375, 0.013, 0.015, milk);
-  for (const side of [-1, 1])
-    box(p, x + side * 0.18, y + 0.3, z - 0.121, 0.009, 0.39, 0.008, milk);
+  const h = shape === "pouch" ? 0.451 : 0.586;
+  trim(p, x, y + h / 2, z, 0.391, h, 0.238, c, 0.054);
+  for (const j of [0, 1])
+    trim(p, x, y + 0.026 + j * (h - 0.047), z, 0.412, 0.049, 0.253, milk);
+  sticker(p, x, y + h * 0.5, z - 0.121, 0.355, h - 0.087, i);
+  for (const j of [-1, 1])
+    box(p, x + j * 0.173, y + h - 0.022, z - 0.132, 0.021, 0.03, 0.011, c);
 }
 export function plant(p: N, x: number, z: number, y = 0) {
   pot(p, x, y + 0.27, z, 0.62, 0.52, milk, 0.72);
@@ -297,44 +435,114 @@ export function person(p: N, id: number, outfit?: number[]) {
   box(body, 0, 0.68, -0.229, 0.45, 0.45, 0.07, dye(4) || (id ? shirt : milk));
   if (dye(4)) paw(body, 0, 0.73, -0.28, 0.23, milk);
   if (!id) paw(body, 0, 0.73, -0.28, 0.26, pine);
-  ball(body, 0, 1.47, 0, 1.04, 0.95, 0.89, skin);
-  ball(body, 0, 1.65, 0.074, 1.12, 0.91, 0.94, hair);
-  for (let i = -2; i <= 2; i++)
+  const head = node(body, 0, 1.49, 0),
+    eyes = node(head, 0, -0.035, 0);
+  ball(head, 0, 0, 0, 1.135, 1, 0.96, skin);
+  ball(head, 0, 0.163, 0.085, 1.235, 1.01, 1.01, hair);
+  const fringe = id % 4;
+  for (let j = -3; j <= 3; j++) {
+    const side = j / 3;
     ball(
-      body,
-      i * 0.184,
-      1.82 - 0.035 * Math.abs(i),
-      -0.29,
+      head,
+      0.156 * j,
+      0.36 - 0.14 * side * side + 0.044 * Math.cos(j + id),
+      -0.342 + 0.13 * side * side,
+      0.29 + 0.05 * (fringe === 2 ? 1 : 0),
+      0.39 + 0.07 * Math.cos(j * 2 + id),
       0.33,
-      0.38,
-      0.32,
       hair,
-    ).rotation.z = 0.42;
+    ).rotation.z = fringe === 1 ? -0.56 : 0.45;
+  }
   const limbs: N[] = [];
-  if (id % 3 === 2)
-    for (const side of [-1, 1]) {
-      ball(body, side * 0.44, 1.94, 0.19, 0.5, 0.5, 0.51, hair);
-      ball(body, side * 0.41, 1.98, -0.08, 0.22, 0.14, 0.12, pink);
-    }
-  paw(body, 0, 0.78, -0.27, 0.21, milk);
+  ball(head, 0, -0.108, -0.479, 0.074, 0.057, 0.043, "#e48762");
+  for (let j = -2; j <= 2; j++)
+    ball(
+      head,
+      j * 0.028,
+      -0.195 + 0.006 * j * j,
+      -0.443,
+      0.044,
+      0.026,
+      0.033,
+      ink,
+    );
+  pot(body, 0, 1.032, 0, 0.46, 0.094, milk);
+  if (!outfit && fringe === 3) pot(body, 0, 0.59, 0, 0.61, 0.29, shirt, 1.38);
+  if (outfit) {
+    trim(body, 0.135, 0.87, -0.261, 0.16, 0.095, 0.022, milk);
+    ball(body, 0.09, 0.87, -0.28, 0.04, 0.04, 0.02, pink);
+  }
   for (const i of [-1, 1]) {
-    ball(body, i * 0.49, 1.39, 0, 0.19, 0.24, 0.18, skin);
-    ball(body, i * 0.19, 1.45, -0.42, 0.085, 0.135, 0.067, ink);
-    ball(body, i * 0.19 - 0.012, 1.48, -0.454, 0.03, 0.034, 0.02, milk);
-    ball(body, i * 0.31, 1.34, -0.35, 0.124, 0.068, 0.06, "#f18a7c");
+    if (fringe === 2 || fringe === 0) {
+      ball(
+        head,
+        i * 0.513,
+        fringe === 2 ? 0.38 : -0.082,
+        0.128,
+        0.48,
+        fringe === 2 ? 0.51 : 0.84,
+        0.51,
+        hair,
+      );
+      ball(head, i * 0.48, 0.32, -0.096, 0.24, 0.146, 0.145, pink);
+    }
+    ball(head, i * 0.506, 0.08, -0.09, 0.18, 0.53, 0.33, hair);
+    ball(head, i * 0.535, -0.087, 0, 0.188, 0.219, 0.165, skin);
+    ball(head, i * 0.54, -0.172, -0.04, 0.072, 0.092, 0.076, gold);
+    ball(head, i * 0.213, 0.115, -0.436, 0.156, 0.035, 0.045, hair).rotation.z =
+      i * -0.14;
+    ball(eyes, i * 0.211, 0, -0.443, 0.179, 0.222, 0.079, milk);
+    ball(eyes, i * 0.207, 0.009, -0.47, 0.15, 0.202, 0.063, "#412935");
+    ball(
+      eyes,
+      i * 0.207,
+      -0.034,
+      -0.498,
+      0.119,
+      0.091,
+      0.018,
+      id % 2 ? "#aa6352" : "#407575",
+    );
+    ball(eyes, i * 0.207, 0.012, -0.503, 0.105, 0.124, 0.022, ink);
+    ball(
+      eyes,
+      i * 0.207 - 0.032,
+      0.052,
+      -0.517,
+      0.053,
+      0.057,
+      0.019,
+      "#ffffff",
+    );
+    ball(eyes, i * 0.207 + 0.038, -0.04, -0.514, 0.026, 0.03, 0.012, milk);
+    ball(
+      head,
+      i * 0.35,
+      -0.146,
+      -0.355,
+      0.163,
+      0.081,
+      0.049,
+      "#fa8b7b",
+    ).rotation.y = -i * 0.66;
+    ball(body, i * 0.14, 0.811, -0.237, 0.043, 0.043, 0.037, gold);
     const leg = node(body, i * 0.16, 0.52, 0),
       arm = node(body, i * 0.345, 1, 0);
     ball(leg, 0, -0.18, 0, 0.24, 0.47, 0.26, dye(2) || "#46617a");
     ball(leg, 0, -0.41, -0.045, 0.29, 0.21, 0.4, dye(3) || milk);
     ball(arm, 0, -0.14, 0, 0.22, 0.4, 0.25, shirt);
     ball(arm, 0, -0.35, 0, 0.21, 0.23, 0.22, skin);
+    ball(leg, 0, -0.48, -0.06, 0.302, 0.082, 0.4, oak);
+    for (const k of [-1, 1])
+      ball(leg, 0, -0.378 + k * 0.029, -0.223, 0.13, 0.018, 0.033, shirt);
+    ball(arm, -i * 0.09, -0.31, -0.061, 0.09, 0.123, 0.093, skin);
     limbs.push(leg, arm);
   }
-  ball(body, 0, 1.31, -0.425, 0.1, 0.047, 0.03, ink);
+
   if (outfit ? dye(0) : !id || id % 3 === 1) {
-    ball(body, 0, 2, 0, 1.02, 0.39, 0.91, dye(0) || shirt);
-    ball(body, 0, 1.97, -0.38, 0.98, 0.105, 0.6, dye(0) || shirt);
-    paw(body, 0, 2.04, -0.46, 0.2, milk);
+    ball(head, 0, 0.552, 0, 1.18, 0.41, 1.12, dye(0) || shirt);
+    ball(head, 0, 0.484, -0.48, 0.98, 0.105, 0.6, dye(0) || shirt);
+    paw(head, 0, 0.61, -0.553, 0.2, milk);
   }
   pack(root);
   return {
@@ -344,6 +552,13 @@ export function person(p: N, id: number, outfit?: number[]) {
       limbs[3].rotation.x = a * 0.85;
     },
     walk(t: number, moving: boolean) {
+      eyes.scaling.y =
+        settings.reducedEffects === "On"
+          ? 1
+          : Math.min(1, 0.05 + Math.abs(((t + id * 0.624) % 3.9) - 2) * 11);
+      head.rotation.y = Math.sin(t * 1.37 + id) * (moving ? 0.05 : 0.16);
+      head.rotation.z = Math.sin(t * 2 + id) * 0.039;
+      body.rotation.y = moving ? 0.08 * Math.sin(t * 11) : 0;
       const a = moving ? Math.sin(t * 11) * 0.63 : 0;
       limbs.forEach(
         (l, j) => (l.rotation.x = (j === 0 || j === 3 ? 1 : -1) * a),
@@ -357,6 +572,12 @@ export function lighting(shop: N, lower: N) {
   const windows = mat("#91d7dd"),
     outside = mat("#92cfa9"),
     bulb = mat("#fff1ac");
+  if (detail === 2) {
+    windows.specularColor.set(0.42, 0.51, 0.57);
+    windows.specularPower = 12;
+    mat(gold).specularColor.set(0.17, 0.11, 0.04);
+    mat(gold).specularPower = 28;
+  }
   const switches = [shop, lower].map((p, i) => {
     const plate = node(p, i ? -2.8 : -1.66, 1.87, 3.56, "switch0");
     box(plate, 0, 0, 0, 0.54, 0.69, 0.11, pine);
@@ -400,4 +621,203 @@ export function lighting(shop: N, lower: N) {
     );
     bulb.emissiveColor.set(glow * 0.62, glow * 0.48, glow * 0.25);
   };
+}
+
+import { settings } from "./sound";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+export const detail =
+  settings.quality === "High" ? 2 : settings.quality === "Low" ? 0 : 1;
+// Extruded rounded profile with two inset rims and smooth chamfers.
+export function trim(
+  p: N,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  color: string,
+  r = Math.min(0.12, w * 0.21, h * 0.26),
+) {
+  const mesh = new Mesh("joinery", scene),
+    v = new VertexData(),
+    pos: number[] = [],
+    idx: number[] = [],
+    uv: number[] = [],
+    norm: number[] = [];
+  const bevel = Math.min(r * 0.45, d * 0.3),
+    steps = 2 + detail,
+    count = 4 * (steps + 1);
+  for (const [j, [inset, depth]] of [
+    [bevel, -d / 2],
+    [0, -d / 2 + bevel],
+    [0, d / 2 - bevel],
+    [bevel, d / 2],
+  ].entries()) {
+    for (let k = 0; k < 4; k++)
+      for (let n = 0; n <= steps; n++) {
+        const a = ((k + n / steps) * Math.PI) / 2;
+        const u =
+          (k === 0 || k === 3 ? 1 : -1) * (w / 2 - r) +
+          (r - inset) * Math.cos(a);
+        const b = (k < 2 ? 1 : -1) * (h / 2 - r) + (r - inset) * Math.sin(a);
+        pos.push(u, b, depth);
+        uv.push(0.5 + u / w, 0.5 + b / h);
+      }
+    if (j)
+      for (let i = 0; i < count; i++) {
+        const a = j * count + i,
+          b = j * count + ((i + 1) % count);
+        idx.push(a - count, a, b, b, b - count, a - count);
+      }
+  }
+  for (let i = 1; i < count - 1; i++)
+    idx.push(0, i, i + 1, 3 * count, 3 * count + i + 1, 3 * count + i);
+  VertexData.ComputeNormals(pos, idx, norm);
+  v.positions = pos;
+  v.normals = norm;
+  v.indices = idx;
+  v.uvs = uv;
+  v.applyToMesh(mesh);
+  return paint(mesh, p, x, y, z, color);
+}
+export function print(
+  p: N,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  key: string,
+  draw: (c: CanvasRenderingContext2D) => void,
+  res = 256,
+) {
+  const plane = CreatePlane(key, { width: w, height: h }, scene);
+  plane.parent = p;
+  plane.position.set(x, y, z);
+  plane.material = texture("art/" + key, res, res, (c) => {
+    c.scale(res / 256, res / 256);
+    draw(c);
+  });
+  return plane;
+}
+export function mascot(c: CanvasRenderingContext2D, cat: boolean) {
+  function spot(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    color: string,
+    angle = 0,
+  ) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
+    c.fill();
+  }
+  const fur = cat ? "#7776a5" : "#cc713d";
+  for (const s of [-1, 1]) {
+    if (cat) {
+      c.fillStyle = fur;
+      c.beginPath();
+      c.moveTo(128 + 65 * s, 126);
+      c.lineTo(128 + 61 * s, 48);
+      c.lineTo(128 + 6 * s, 96);
+      c.fill();
+    } else spot(128 + 62 * s, 131, 26, 55, fur, -s * 0.34);
+  }
+  spot(128, 139, 69, 58, cat ? fur : "#ffbd60");
+  for (const s of [-1, 1]) {
+    spot(128 + 30 * s, 130, 7, 10, ink);
+    spot(126 + 30 * s, 127, 2.6, 3, "white");
+    spot(128 + 45 * s, 149, 10, 6, "#ff9585");
+    spot(128 + 12 * s, 157, 23, 20, milk);
+  }
+  spot(128, 149, 10, 7, ink);
+}
+export function parquet(p: N, y = 0.006) {
+  const surface = print(
+    p,
+    0,
+    y,
+    0,
+    14,
+    10,
+    "honey oak",
+    (c) => {
+      c.scale(1 / 4, 1 / 4);
+      c.fillStyle = "#b87d53";
+      c.fillRect(0, 0, 1024, 1024);
+      c.translate(512, 512);
+      c.scale(1, 1.4);
+      c.rotate(Math.PI / 4);
+      let seed = 21;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let j = -14; j <= 14; j++)
+        for (let i = -38; i <= 38; i++) {
+          const x = (j * 8 - i) * 26,
+            b = i * 26;
+          if (Math.abs(x) > 970) continue;
+          for (let k = 0; k < 2; k++) {
+            c.save();
+            c.translate(x + 130 * k, b);
+            c.rotate((k * Math.PI) / 2);
+            c.fillStyle = [
+              "#e9ae78",
+              "#efaE78",
+              "#f1bc88",
+              "#f7c894",
+              "#edb784",
+              "#f4c38d",
+            ][Math.floor(rand() * 6)];
+            c.fillRect(0, 0, 103.1, 25.1);
+            c.fillStyle = "#fff6ce88";
+            c.fillRect(0, 0, 103, 0.94);
+            for (let l = 0; l < 6; l++) {
+              const yy = rand() * 21 + 2;
+              c.strokeStyle = l % 2 ? "#b5613526" : "#fff3d536";
+              c.beginPath();
+              c.moveTo(1, yy);
+              c.bezierCurveTo(32, yy - 3, 49, yy + 3, 102, yy);
+              c.stroke();
+            }
+            c.restore();
+          }
+        }
+    },
+    [512, 1024, 2048][detail],
+  );
+  surface.rotation.x = Math.PI / 2;
+  const m = surface.material as StandardMaterial;
+  m.useAlphaFromDiffuseTexture = false;
+  m.diffuseTexture!.hasAlpha = false;
+}
+export function blossoms(p: N, x: number, y: number, z: number) {
+  trim(p, x, y, z, 1.48, 0.3, 0.36, pine);
+  trim(p, x, y + 0.14, z, 1.55, 0.06, 0.42, milk);
+  for (let i = -4; i <= 4; i++) {
+    const a = x + i * 0.15,
+      b = y + 0.26 + 0.055 * Math.sin(i * 5);
+    ball(p, a, b - 0.04, z, 0.28, 0.25, 0.27, i % 2 ? "#619a63" : "#8fc666");
+    if (i % 2 === 0 || detail) {
+      for (let j = 0; j < 5; j++)
+        ball(
+          p,
+          a + 0.068 * Math.sin(j * 1.256),
+          b + 0.07 + 0.068 * Math.cos(j * 1.256),
+          z - 0.13,
+          0.105,
+          0.099,
+          0.09,
+          [pink, milk, gold][(i + 6) % 3],
+        );
+      ball(p, a, b + 0.07, z - 0.18, 0.085, 0.085, 0.07, gold);
+    }
+  }
+}
+export function pallet(p: N, x: number, z: number) {
+  for (const dx of [-0.59, 0, 0.59])
+    box(p, x + dx, 0.055, z, 0.15, 0.09, 1.12, oak);
+  for (let i = -3; i <= 3; i++)
+    box(p, x + i * 0.218, 0.116, z, 0.197, 0.048, 1.14, wood);
 }

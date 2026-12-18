@@ -1,6 +1,14 @@
-# Oh! Pets: Cozy Pet Shop · v0.5
+# Oh! Pets: Cozy Pet Shop · v0.6
 
 A single-player landscape management sim built with Babylon.js, TypeScript and Vite. Models, signs, packaging, sounds and music are procedural. Fredoka and Nunito are bundled via Fontsource. No payment or banking service is involved.
+
+[View the V0.5 and V0.6 gameplay comparisons](docs/README.md)
+
+## Opening the shop
+
+The cat and dog appear in the initial HTML while the 3D module loads. The percentage counts eight equal initialization milestones including settings, save checks, fonts, scene construction, characters and rendering readiness. It measures completed stages, not bytes or time remaining. **Retry** reloads the page if the game module fails or startup stalls. Music and sound start after a gesture. **Reduced Effects** disables the splash animations.
+
+In **Settings**, choose Low for lighter models, smaller textures, fewer street details and reduced rendering resolution. High uses more detailed curved surfaces, a larger floor texture and additional material highlights. Resolution changes immediately. Reload for geometry and texture changes. Battery saver limits rendering frequency and resolution.
 
 ## First morning
 
@@ -10,7 +18,7 @@ A single-player landscape management sim built with Babylon.js, TypeScript and V
 4. In **Wholesaler**, tap + on Pup Crunch, then **Order**. Each box contains six items. Use **Price** to change selling prices in pesos. Customers may skip expensive items. Wholesale is the only product purchase charge.
 5. Wait for the delivery worker to deposit your first box. Tap it on the left or open **Boxes**. Press and hold one shelf row. Release to stop. Hold another row when the first is full. The top arrows change boxes and the bottom controls select shelves and rows. Tap **Stocking** to reverse the direction and return goods to boxes for free. Storage racks are for reserves. Customers only buy from display shelves.
 6. Tap **Open shop**. Choose **Till** and wait for a shopper. Tap individual packages on the belt. As each is scanned another can move up. Quick scans build an optional combo. Only the best tier pays, once the sale completes.
-7. Confirm exact or simulated digital payment, or open the cash drawer. Tap coins and notes to count out change. Use **Undo**, **Reset** and **Give change**. Mistakes are correctable. The till stays open between customers. Use **Exit Till** to return.
+7. Confirm exact or simulated digital payment, or open the cash drawer. Tap the 3D compartments to count out change. The five banknotes are in the rear row and the eight coins are in front. **Keypad** toggles an accessible alternative. Both inputs go to the same change tray. Use **Undo**, **Reset** and **Give change**. Mistakes are correctable. The till stays open between customers. Use **Exit Till** to return.
 8. Tap **Close shop**, finish any shoppers still inside, then return to management for the report. Unsold inventory carries forward. The daily ₱25 operating charge, training, prepaid wages and cost of sold units affect profit. Buying furniture is a capital expense outside operating profit.
 
 ## Planning, lighting and supplies
@@ -56,7 +64,7 @@ Buy a **Packing bench** in Edit before accepting calls. Check **Notebook** to ac
 
 ## Saves
 
-One local shop per browser origin. Important transactions save to `ohpets.v5`. Settings use `ohpets.options`. If v5 is absent, Continue checks `ohpets.v4`, then `ohpets.v3`, then `ohpets.v1`. These original keys are left intact. V4 employees retain names, jobs, skill and wages, including employees hired below level 5. Previously level-unlocked collections are granted for free. New saves include staff stats and outfits, lights, licenses and calendar claims. V3 fixtures, money, XP, employees, stock, daily ledger, checkout tickets and paid order progress carry forward. Existing accepted phone orders stay reserved until level 10. Old versions only stored aggregate order income, so earlier individual reviews and order records cannot be reconstructed.
+V0.6 uses the existing V0.5 format and save key with no conversion. One local shop per browser origin. Important transactions save to `ohpets.v5`. Settings use `ohpets.options`. If v5 is absent, Continue checks `ohpets.v4`, then `ohpets.v3`, then `ohpets.v1`. These original keys are left intact. V4 employees retain names, jobs, skill and wages, including employees hired below level 5. Previously level-unlocked collections are granted for free. New saves include staff stats and outfits, lights, licenses and calendar claims. V3 fixtures, money, XP, employees, stock, daily ledger, checkout tickets and paid order progress carry forward. Existing accepted phone orders stay reserved until level 10. Old versions only stored aggregate order income, so earlier individual reviews and order records cannot be reconstructed.
 
 V4 saves include floor cameras, in-transit deliveries, shopping lists, reserved baskets, feedback history, collected and packed items and courier progress. Customers can resume from the entrance or queue instead of the exact walking position. Use **Replace save** only to start over. Clearing site storage deletes saves.
 
@@ -67,6 +75,7 @@ Use Node.js 24 and npm. Run `npm ci` and `npm run dev`. For a phone on a trusted
 - `npm test` runs the simulation tests.
 - `npm run build` runs TypeScript and builds `dist/`.
 - After building, install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to a local executable. Run `npm run smoke` for the landscape Chromium test. It starts its own preview on port 4186. Run `npm run smoke:update` for the v0.4 regression suite on port 4189. Run `node tests/browser/feedback.mjs` for the recommendation and history test on port 4195. Run `node tests/browser/team.mjs` for v0.5 management and checkout on port 4196. Screenshots go to `test-results/`.
+- `node tests/browser/startup.mjs` tests interrupted loading, retry and V0.4 migration. `node tests/browser/visual.mjs` writes real gameplay captures to `docs/v06`, samples animation frame intervals and completes cash payment using touch input. Run these against the production build, one at a time for performance comparisons.
 - `npm run preview` serves the current build for manual review. Restart it after rebuilding.
 
 In repository Settings → Pages, choose **GitHub Actions**. The existing Publish Oh Pets workflow tests, builds and deploys on pushes to main or manual dispatch. The project base is in `vite.config.ts`.
@@ -76,6 +85,7 @@ In repository Settings → Pages, choose **GitHub Actions**. The existing Publis
 - `demand.ts` and `feedback.ts` track shopping lists and generate reports. `depot.ts` handles basement visuals. `orders.ts` and `packing.ts` handle reservations, packing and pickup.
 
 - `game.ts` contains the append-only product and fixture catalogs, grid routing, centavo ledger, inventory and save migration. Keep catalog indices stable when adding collections.
+- `start.ts` loads the game behind the animated HTML splash. `drawer.ts` builds the moving cash drawer and currency, and `icons.ts` contains the toolbar artwork.
 - `art.ts`, `street.ts`, `shop.ts` and `till.ts` build the original 3D scenes.
 - `team.ts` manages applicants, employee progression, licenses, login rewards and the v4 upgrade.
 - `life.ts` and `office.ts` manage customer movement, staff, missions and orders.

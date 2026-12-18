@@ -1,3 +1,4 @@
+import { trim, blossoms, person, detail } from "./art";
 import {
   node,
   pack,
@@ -110,8 +111,8 @@ export function street() {
       2.65,
       i % 2 ? "#4aa996" : "#5abca1",
     ).rotation.x = -0.32;
-  box(p, 0, 4.46, -0.24, 4.81, 1.16, 0.29, oak);
-  box(p, 0, 4.46, -0.41, 4.62, 1, 0.11, "#fff1ac");
+  trim(p, 0, 4.46, -0.24, 4.81, 1.16, 0.29, oak);
+  trim(p, 0, 4.46, -0.41, 4.62, 1, 0.11, "#fff1ac");
   paw(p, -1.73, 4.45, -0.51, 0.84, pink);
   label(p, 0.46, 4.48, -0.48, 3.41, 0.86, "Oh! Pets", pine);
   shadow(p, 0, 0, 12, 4);
@@ -164,6 +165,76 @@ export function street() {
     ball(p, x * 0.6, 3, -2, 0.44, 0.6, 0.44, milk);
     pot(p, x * 0.6, 3.38, -2, 0.12, 0.22, pine, 5);
   }
+  box(p, 0, 0.01, -8.12, 42, 0.05, 4.8, "#777d91");
+  for (let j = 0; j < 9; j++)
+    box(p, 0, 0.045, -6 - j * 0.51, 2.3, 0.01, 0.25, milk);
+  for (const side of [-1, 1]) {
+    const x = side * 6.8;
+    trim(p, x, 2.19, 0.43, 4.58, 4.46, 1.1, side > 0 ? "#cea7c5" : "#ffd3ab");
+    for (let j = -2; j <= 2; j++) {
+      trim(p, x + j * 0.75, 1.56, -0.14, 0.73, 2.31, 0.17, "#577989");
+      box(p, x + j * 0.75, 1.56, -0.246, 0.633, 2.18, 0.075, "#a7d4d5");
+      box(p, x + j * 0.75, 2.22, -0.32, 0.72, 0.09, 0.04, milk);
+    }
+    for (let j = -4; j <= 4; j++)
+      box(
+        p,
+        x + j * 0.48,
+        3,
+        -0.59,
+        0.48,
+        0.11,
+        1.15,
+        j % 2 ? milk : side > 0 ? "#9174ac" : gold,
+      ).rotation.x = -0.34;
+    trim(p, x, 3.83, -0.28, 3.35, 0.73, 0.28, pine);
+    label(
+      p,
+      x,
+      3.82,
+      -0.44,
+      2.91,
+      0.46,
+      side > 0 ? "Lilac Books" : "Bun & Bean",
+      milk,
+    );
+    blossoms(p, side * 2.46, 0.47, -0.75);
+    blossoms(p, side * 6, 0.48, -0.53);
+    for (const dx of [-1, 1])
+      box(p, x + 0.94 * dx, 0.37, -3.45, 0.116, 0.74, 0.53, ink);
+    for (let j = 0; j < 3; j++) {
+      trim(p, x, 0.73 + j * 0.17, -3.18, 2.27, 0.14, 0.09, wood);
+      box(p, x, 0.53, -3.33 - j * 0.157, 2.29, 0.105, 0.13, wood);
+    }
+    for (const m of [-1, 1])
+      box(
+        p,
+        side * 2.41 + 0.31 * m,
+        1.66,
+        -0.37,
+        0.09,
+        1.15,
+        0.021,
+        "#a0d7cf",
+      ).rotation.z = -0.48;
+    pot(p, side * 5.1, 0.4, -2, 0.34, 0.8, ink, 0.77);
+    pot(p, side * 5.1, 3.29, -2, 0.62, 0.34, ink, 0.19);
+    pot(p, side * 5.1, 2.68, -2, 0.48, 0.12, ink);
+  }
+  for (let j = -6; j <= 6; j++) {
+    const x = j * 0.63;
+    ball(
+      p,
+      x,
+      2.89 + (0.12 * x * x) / 6,
+      -1.44,
+      0.115,
+      0.148,
+      0.115,
+      "#fff1ac",
+    );
+    box(p, x, 3.01, -1.44, 0.024, 0.2, 0.025, oak);
+  }
   const shutter = node(p, 0, 3, -0.76);
   for (let i = 0; i < 12; i++)
     box(
@@ -177,10 +248,29 @@ export function street() {
       i % 2 ? mint : pine,
     );
   pack(p);
+  const guest = person(p, 5);
+  guest.root.rotation.y = -1.571;
+  guest.root.scaling.setAll(0.79);
+  const van = node(p, 0, 0, -6.78);
+  trim(van, 0, 0.66, 0, 2.98, 1.04, 1.24, pink, 0.28);
+  trim(van, 0.22, 1.19, 0, 1.96, 0.88, 1.16, milk, 0.24);
+  for (const side of [-1, 1]) {
+    trim(van, 0.22 + 0.44 * side, 1.28, -0.59, 0.81, 0.52, 0.05, "#598184");
+    pot(van, side * 0.92, 0.39, -0.59, 0.7, 0.22, ink).rotation.x = Math.PI / 2;
+    pot(van, side * 0.92, 0.39, -0.719, 0.39, 0.053, milk).rotation.x =
+      Math.PI / 2;
+  }
+  paw(van, 0, 0.635, -0.63, 0.51, milk);
+  pack(van);
+  guest.root.setEnabled(!!detail);
+  van.setEnabled(!!detail);
   return {
     p,
     shutter,
     tick(t: number) {
+      guest.root.position.set(((t * 1.55 + 15) % 38) - 19, 0.03, -3.82);
+      guest.walk(t, true);
+      van.position.x = 18 - ((t * 4) % 76);
       shutter.scaling.y = Math.max(0.001, shutter.scaling.y * 0.86);
       dog.position.y = 0.03 * Math.sin(3 * t);
       tail.rotation.z = Math.sin(8 * t) * 0.45;

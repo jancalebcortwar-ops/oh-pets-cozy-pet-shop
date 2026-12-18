@@ -1,3 +1,6 @@
+import "@babylonjs/core/Meshes/instancedMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { sticker, trim, parquet, blossoms, print, mascot, pallet } from "./art";
 import {
   node,
   pack,
@@ -23,27 +26,72 @@ import { goods, catalog, kind, type Fixture, type Game } from "./game";
 export function shop() {
   const p = node(null);
   const floor = node(p, 0, 0, 0, "floor");
-  for (let i = 0; i < 20; i++) {
-    box(
-      floor,
-      0,
-      -0.11,
-      3.8 - i * 0.45,
-      14,
-      0.22,
-      0.448,
-      ["#edb77e", "#f5c892", "#efbc86"][i % 3],
-    );
-    box(
-      floor,
-      (i % 4) * 2.4 - 3.6,
-      0.001,
-      3.8 - i * 0.45,
-      0.012,
-      0.002,
-      0.45,
-      wood,
-    );
+  box(floor, 0, -0.11, 0, 14, 0.22, 10, wood);
+  parquet(floor);
+  for (const x of [-5.98]) for (const z of [2.28, 1.16]) pallet(p, x, z);
+  for (const side of [-1, 1]) {
+    const x = side * 5.23;
+    trim(p, x, 1.39, 3.63, 1.87, 0.14, 0.45, oak);
+    blossoms(p, x, 1.56, 3.52);
+    for (const sign of [-1, 1])
+      for (let j = 0; j < 3; j++)
+        ball(
+          p,
+          x + sign * (0.735 - j * 0.08),
+          2.5,
+          3.58 - j * 0.025,
+          0.16,
+          1.94,
+          0.17,
+          j % 2 ? milk : "#ffaca7",
+        ).rotation.z = sign * 0.07;
+  }
+  for (const [i, x] of [0.04, 1.52, 3].entries()) {
+    if (i === 1) {
+      for (const [r, c, z] of [
+        [1.12, oak, 3.82],
+        [0.98, milk, 3.72],
+      ] as const)
+        pot(p, x, 2.9, z, r, 0.13, c).rotation.x = Math.PI / 2;
+      for (let n = 0; n < 12; n++)
+        ball(
+          p,
+          x + 0.41 * Math.sin(n * 0.524),
+          2.9 + 0.41 * Math.cos(n * 0.524),
+          3.634,
+          0.048,
+          0.048,
+          0.033,
+          pine,
+        );
+      for (const sign of [-1, 1])
+        box(
+          p,
+          x + sign * 0.106,
+          3.005,
+          3.62,
+          0.043,
+          0.33,
+          0.04,
+          ink,
+        ).rotation.z = -sign * 0.8;
+      ball(p, x, 2.9, 3.58, 0.093, 0.093, 0.09, gold);
+    } else {
+      trim(p, x, 2.51, 3.82, 1.16, 1.43, 0.134, oak);
+      trim(p, x, 2.51, 3.74, 1.06, 1.32, 0.041, i ? mint : "#ffbc98");
+      print(p, x, 2.65, 3.7, 1.12, 1.12, "poster" + i, (c) => mascot(c, !!i));
+      label(p, x, 2.095, 3.69, 0.91, 0.214, i ? "PURR CLUB" : "GOOD DOG", milk);
+    }
+  }
+  for (let j = 0; j < 2; j++)
+    box(p, 0, 3.94 + j * 0.17, 3.72, 14, 0.15, 0.44, j ? oak : wood);
+  for (let k = -3; k <= 3; k++) box(p, k * 2, 4.79, 1, 0.17, 0.22, 6, oak);
+  trim(p, 1.55, 1.68, 3.68, 3.94, 0.115, 0.39, wood);
+  for (const x of [0.02, 3.06]) {
+    pot(p, x, 1.86, 3.58, 0.34, 0.25, pink, 0.73);
+    for (let j = -2; j <= 2; j++)
+      ball(p, x + j * 0.076, 2, 3.6, 0.108, 0.25, 0.121, pine).rotation.z =
+        -j * 0.54;
   }
   box(p, -5.6, 3, 4.12, 2.8, 6, 0.2, "#fff0cd");
   box(p, 2.4, 3, 4.12, 9.2, 6, 0.2, "#fff0cd");
@@ -54,7 +102,7 @@ export function shop() {
   for (const i of [-1, 1]) {
     box(p, i * 6.75, 3.2, 0, 0.2, 6.4, 10, mint);
     box(p, i * 5.23, 2.4, 3.91, 1.53, 2.13, 0.16, wood);
-    box(p, i * 5.23, 2.4, 3.81, 1.34, 1.94, 0.08, "#ade7ea");
+    box(p, i * 5.23, 2.4, 3.81, 1.34, 1.94, 0.08, "#91d7dd");
     box(p, i * 5.23, 2.4, 3.71, 0.08, 2, 0.1, milk);
     box(p, i * 5.23, 2.4, 3.71, 1.4, 0.08, 0.1, milk);
   }
@@ -126,13 +174,13 @@ export function counter(parent: N) {
   box(desk, 0, 0.51, 0, 3.2, 1, 1.12, pine);
   for (let i = -7; i <= 7; i++)
     box(desk, i * 0.21, 0.54, -0.57, 0.19, 0.98, 0.07, mint);
-  box(desk, 0, 1.04, 0, 3.41, 0.14, 1.29, wood);
-  box(desk, 0, 1.13, 0, 3.42, 0.08, 1.31, "#ffda9f");
+  trim(desk, 0, 1.04, 0, 3.41, 0.14, 1.29, wood);
+  trim(desk, 0, 1.13, 0, 3.42, 0.08, 1.31, "#ffda9f");
   ball(desk, 0, 0.57, -0.65, 0.8, 0.8, 0.13, milk);
   paw(desk, 0, 0.57, -0.74, 0.57, pine);
   box(desk, 0.97, 1.27, 0, 0.86, 0.19, 0.56, ink);
-  box(desk, 0.97, 1.62, 0, 0.94, 0.63, 0.18, ink).rotation.x = 0.15;
-  box(desk, 0.97, 1.62, -0.11, 0.83, 0.51, 0.04, pine).rotation.x = 0.15;
+  trim(desk, 0.97, 1.62, 0, 0.94, 0.63, 0.18, ink).rotation.x = 0.15;
+  trim(desk, 0.97, 1.62, -0.11, 0.83, 0.51, 0.04, pine).rotation.x = 0.15;
   const register = label(desk, 0.97, 1.61, -0.152, 0.71, 0.26, "PAY", milk);
   register.rotation.x = 0.15;
   box(desk, 0, 1.2, 0, 0.73, 0.07, 0.66, ink);
@@ -154,13 +202,23 @@ export function counter(parent: N) {
   box(desk, -0.91, 1.19, 0, 1.03, 0.05, 1.19, "#476365");
   for (let i = -3; i <= 3; i++)
     box(desk, -0.91, 1.22, i * 0.16, 1, 0.02, 0.02, "#76928b");
-  return { desk, laser };
+  return { desk, laser, register };
 }
 
 export const X = 1.59,
   Z = 1.46;
 export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
   const a = catalog[f.type];
+  const metal = f.type === 11 || f.type === 8,
+    premium = f.type === 2 || a.level > 1;
+  const frame = metal ? "#526e88" : premium ? pine : wood;
+  trim(p, 0, 0.11, 0, 2.48, 0.21, 0.97, frame);
+  if (metal || premium)
+    for (const k of [-1, 1]) {
+      trim(p, k * 1.151, 1.31, -0.476, 0.149, 2.63, 0.086, frame);
+      for (let j = 0; j < 9; j++)
+        ball(p, k * 1.151, 0.31 + j * 0.26, -0.527, 0.052, 0.052, 0.026, milk);
+    }
   box(p, 0, 1.31, 0.34, 2.4, 2.62, 0.13, oak);
   for (const j of [-1, 1]) box(p, j * 1.16, 1.31, 0, 0.14, 2.62, 0.91, wood);
   for (let j = 0; j < 3; j++) {
@@ -176,7 +234,14 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
       0.07,
       selected === j ? "#80dcb9" : "#bd7449",
     );
-    box(n, 0, 0, 0, 2.39, 0.16, 0.96, wood);
+    trim(n, 0, 0, 0, 2.39, 0.16, 0.96, frame);
+    if (metal || f.type === 5) {
+      for (const k of [-1, 1])
+        box(n, k * 1.035, 0.162, -0.431, 0.035, 0.23, 0.04, frame);
+      box(n, 0, 0.267, -0.431, 2.103, 0.036, 0.044, frame);
+    }
+    if (premium) box(n, 0, 0.714, -0.153, 2.18, 0.029, 0.09, "#fff1ac");
+    shadow(n, 0, -0.156, 2.72, 0.71, 0.086);
     box(n, 0, 0, -0.49, 2.3, 0.1, 0.04, milk);
     box(n, 0, 0, -0.526, 1.05, 0.22, 0.03, selected === j ? gold : milk);
     label(
@@ -188,11 +253,29 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
       0.2,
       (b.n ? "₱" + g.prices[b.sku] / 100 + "  " : "") + b.n + "/" + a.cap,
     );
-    for (let k = 0; k < b.n; k++)
-      bag(n, ((k - (a.cap - 1) / 2) * 2.08) / a.cap, 0.08, -0.18, b.sku);
+    if (b.n) {
+      // Batch one unit by material, then share its geometry across the row.
+      const unit = node(n, (-(a.cap - 1) * 1.04) / a.cap, 0.08, -0.18);
+      bag(unit, 0, 0, 0, b.sku);
+      pack(unit);
+      for (const mesh of unit.getChildMeshes()) {
+        if (!(mesh instanceof Mesh)) continue;
+        for (let k = 1; k < b.n; k++) {
+          const copy = mesh.createInstance("stock");
+          copy.parent = unit;
+          copy.position.x += (k * 2.08) / a.cap;
+        }
+      }
+    }
   }
   const color = [mint, gold, "#90bcec", pink][f.type % 4];
-  box(p, 0, 2.65, 0, 2.48, 0.34, 0.96, color);
+  trim(p, 0, 2.65, 0, 2.48, 0.34, 0.96, color);
+  if (f.type === 3 || f.type === 4 || f.type === 5) {
+    trim(p, 0, 2.867, 0.093, 1.07, 0.466, 0.233, color);
+    print(p, 0, 2.94, -0.034, 0.63, 0.57, "header" + f.type, (c) =>
+      mascot(c, f.type === 4),
+    );
+  } else if (premium) trim(p, 0, 2.857, 0, 2.32, 0.077, 0.88, frame);
   for (const i of [-1, 1]) ball(p, i * 1.2, 2.65, 0, 0.34, 0.34, 0.96, color);
   label(p, 0, 2.65, -0.5, 1.98, 0.33, a.name);
   for (const k of [-1, 1]) {
@@ -212,9 +295,23 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
     const { desk } = counter(n);
     desk.scaling.set(0.406 + (f.type - 12) * 0.022, 0.83, 0.82);
     desk.rotation.y = Math.PI;
+    if (f.type >= 13) {
+      for (const side of [-1, 1])
+        trim(n, 0.48 * side, 0.49, -0.528, 0.34, 0.62, 0.03, milk);
+      trim(n, 0, 0.11, -0.532, 1.39, 0.11, 0.046, gold);
+    }
+    if (f.type === 14) {
+      trim(n, 0.51, 1.31, 0, 0.063, 0.6, 0.064, pine);
+      trim(n, 0.51, 1.65, 0, 0.41, 0.221, 0.068, ink);
+      label(n, 0.51, 1.65, -0.044, 0.333, 0.142, "PAY", mint);
+    }
   } else if (kind(f) === "Pack") {
     box(n, 0, 0.45, 0, 1.45, 0.9, 0.95, mint);
-    box(n, 0, 0.96, 0, 1.55, 0.13, 1, wood);
+    trim(n, 0, 0.96, 0, 1.55, 0.13, 1, wood);
+    for (const j of [-1, 1]) {
+      trim(n, j * 0.35, 0.28, -0.475, 0.65, 0.32, 0.04, pine);
+      trim(n, j * 0.35, 0.37, -0.512, 0.238, 0.05, 0.04, gold);
+    }
     label(n, 0, 0.55, -0.51, 1.3, 0.32, "Packing", pine);
     const a = node(n, 0, 1.04, 0);
     a.scaling.setAll(0.68);
@@ -223,9 +320,18 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
   else if (f.type === 17) {
     pot(n, 0, 0.016, 0, 1.48, 0.03, pink);
     pot(n, 0, 0.04, 0, 1.3, 0.02, milk);
+    pot(n, 0, 0.054, 0, 1.19, 0.014, "#ffca96");
+    print(n, 0, 0.065, 0, 1, 1, "rug", (c) => mascot(c, false)).rotation.x =
+      Math.PI / 2;
   } else {
     box(n, 0, 0.48, 0, 1.4, 0.96, 1, mint);
     pot(n, 0, 1, 0, 1.2, 0.22, milk);
+    trim(n, 0, 0.21, -0.51, 1.27, 0.245, 0.06, pine);
+    for (const x of [-0.4, 0, 0.4])
+      trim(n, x, 0.224, -0.559, 0.174, 0.052, 0.032, milk);
+    pot(n, -0.55, 1.33, 0.32, 0.055, 0.74, oak);
+    trim(n, -0.29, 1.71, 0.32, 0.561, 0.054, 0.082, oak);
+    ball(n, -0.04, 1.6, 0.32, 0.23, 0.19, 0.23, gold);
     label(n, 0, 0.6, -0.51, 1.24, 0.33, "Salon");
   }
   return pack(n);
@@ -237,9 +343,12 @@ export function crate(p: N, i: number, count: number, open = false) {
     box(p, j * 0.65, 0.31, 0, 0.06, 0.62, 1, wood);
     box(p, 0, 0.31, j * 0.48, 1.34, 0.62, 0.06, "#db955b");
   }
+  sticker(p, -0.432, 0.31, -0.563, 0.26, 0.325, i);
+  for (let k = 0; k < 6; k++)
+    box(p, 0.45 + k * 0.03, 0.298, -0.546, 0.014, 0.18, 0.012, ink);
   box(p, 0, 0.31, -0.52, 1.16, 0.42, 0.03, milk);
-  label(p, 0, 0.39, -0.54, 1.06, 0.2, a.name);
-  label(p, 0, 0.2, -0.54, 0.91, 0.17, a.cat + " ×" + count, pine);
+  label(p, 0, 0.39, -0.54, 0.72, 0.2, a.name);
+  label(p, 0, 0.2, -0.54, 0.69, 0.17, a.cat + " ×" + count, pine);
   const lid = node(p, 0, 0.64, 0.5);
   box(lid, 0, 0, -0.5, 1.36, 0.07, 1.04, "#efb878");
   box(lid, 0, 0.045, -0.5, 0.32, 0.02, 1.05, a.color);
@@ -283,7 +392,7 @@ export function storeView(p: N) {
       deliveries.dispose();
       deliveries = node(floor);
       ground.forEach(({ b, i }, slot) => {
-        const n = node(deliveries, -5.98, 0.02, 2.28 - slot * 1.12, "b" + i);
+        const n = node(deliveries, -5.98, 0.142, 2.28 - slot * 1.12, "b" + i);
         n.scaling.setAll(0.69);
         crate(n, b.sku, b.n);
         pack(n);
@@ -302,6 +411,14 @@ export function storeView(p: N) {
         box(stock, i * 0.8, 0.6, 0.88, 0.78, 1.22, 0.12, pine);
       box(stock, 0, 1.21, 0.76, 12, 0.13, 0.11, wood);
       box(stock, 0, -0.04, 0, 12, 0.08, 10, "#edc092");
+      parquet(stock);
+      for (const x of [-2.4, 2.43]) {
+        trim(stock, x, 2.18, 0.856, 1.08, 1.28, 0.086, wood);
+        trim(stock, x, 2.18, 0.8, 0.963, 1.15, 0.06, milk);
+        print(stock, x, 2.23, 0.75, 1.05, 1.05, "stockpet" + x, (c) =>
+          mascot(c, x > 0),
+        );
+      }
       const rack = node(stock, 0.52, 0, 0);
       shelf(rack, g.fixtures[index], g, row);
       const b = g.boxes[boxIndex];
@@ -319,7 +436,7 @@ export function storeView(p: N) {
       if (lid) lid.rotation.x = Math.min(2, elapsed * 6);
       deliveries.getChildren().forEach((n) => {
         if (n.name.startsWith("b") && n instanceof N)
-          n.position.y = Math.max(0.02, n.position.y - dt * 3);
+          n.position.y = Math.max(0.142, n.position.y - dt * 3);
       });
     },
     deliver() {
