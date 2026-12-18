@@ -9,6 +9,8 @@ export function controls(
   tap: (x: number, y: number) => void,
   drag: (x: number, y: number) => boolean,
   stop: () => void,
+  gestureLocked: () => boolean,
+  maxX: () => number,
   hold: (x: number, y: number) => void,
 ) {
   const fingers = new Map<number, [number, number]>();
@@ -40,9 +42,10 @@ export function controls(
     stop();
     if (!enabled()) return;
     const v = view();
+    if (b && gestureLocked()) return;
     if (b) v.z = clamp((v.z * gap()) / b, 0.82, 1.64);
     else if (fingers.size === 1 && !drag(x, y)) {
-      v.x = clamp(v.x - ((x - a[0]) * 8) / innerHeight / v.z, -4.8, 4.8);
+      v.x = clamp(v.x - ((x - a[0]) * 8) / innerHeight / v.z, -4.8, maxX());
       v.y = clamp(v.y + ((y - a[1]) * 7) / innerHeight / v.z, -1.75, 1.5);
     }
   };
@@ -61,7 +64,7 @@ export function controls(
     stop();
   });
   canvas.onwheel = (e) => {
-    if (enabled()) {
+    if (enabled() && !gestureLocked()) {
       const v = view();
       v.z = clamp(v.z - e.deltaY * 0.001, 0.82, 1.64);
       save();
@@ -79,25 +82,33 @@ export function frame(
   const aspect = engine.getAspectRatio(cam);
   const outside = mode === "menu" || mode === "day";
   const pos =
-    mode === "drawer"
-      ? new V(0, 4.26, -3.44)
-      : outside
-        ? new V(-4.45 + 0.2 * Math.sin(t * 0.35), 5.08, -12.3)
-        : mode === "till"
-          ? new V(0, 2.75, -3.45)
-          : mode === "stock"
-            ? new V(0, 1.95, -4.65)
-            : new V(v.x, 5.95 + v.y, -10.7);
+    mode === "mop"
+      ? new V(v.x, 2.7, v.y - 1.1)
+      : mode === "petting"
+        ? new V(v.x, 1.6, v.y - 2.95)
+        : mode === "drawer"
+          ? new V(0, 4.26, -3.44)
+          : outside
+            ? new V(-4.45 + 0.2 * Math.sin(t * 0.35), 5.08, -12.3)
+            : mode === "till"
+              ? new V(0, 2.75, -3.45)
+              : mode === "stock"
+                ? new V(0, 1.95, -4.65)
+                : new V(v.x, 5.95 + v.y, -10.7);
   const target =
-    mode === "drawer"
-      ? new V(0, 1, -2.044)
-      : outside
-        ? new V(-2.39, 2.02, 0)
-        : mode === "till"
-          ? new V(0, 1.28, -0.16)
-          : mode === "stock"
-            ? new V(0, 1.38, 0)
-            : new V(v.x, 0.87 + v.y, 0);
+    mode === "mop"
+      ? new V(v.x, 0, v.y)
+      : mode === "petting"
+        ? new V(v.x, 0.55, v.y)
+        : mode === "drawer"
+          ? new V(0, 1, -2.044)
+          : outside
+            ? new V(-2.39, 2.02, 0)
+            : mode === "till"
+              ? new V(0, 1.28, -0.16)
+              : mode === "stock"
+                ? new V(0, 1.38, 0)
+                : new V(v.x, 0.87 + v.y, 0);
   const f =
     mode === "drawer"
       ? 0.86

@@ -39,10 +39,10 @@ try {
   const stages = await p.evaluate(() => window.stages);
   console.log(stages);
   assert.ok(stages[0].endsWith("0%") && stages.at(-1).endsWith("100%"));
-  assert.equal(await p.evaluate(() => localStorage.getItem("ohpets.v5")), null);
+  assert.equal(await p.evaluate(() => localStorage.getItem("ohpets.v7")), null);
   await p.tap("#continue");
   const migrated = await p.evaluate(() =>
-    JSON.parse(localStorage.getItem("ohpets.v5")),
+    JSON.parse(localStorage.getItem("ohpets.v7")),
   );
   assert.equal(migrated.staff[0].name, "Mori");
   assert.equal(migrated.cash, legacy.cash);

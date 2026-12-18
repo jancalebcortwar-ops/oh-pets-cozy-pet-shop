@@ -735,7 +735,7 @@ export function mascot(c: CanvasRenderingContext2D, cat: boolean) {
   }
   spot(128, 149, 10, 7, ink);
 }
-export function parquet(p: N, y = 0.006) {
+export function parquet(p: N, y = 0.006, width = 14) {
   const surface = print(
     p,
     0,
@@ -788,6 +788,13 @@ export function parquet(p: N, y = 0.006) {
     [512, 1024, 2048][detail],
   );
   surface.rotation.x = Math.PI / 2;
+  if (width !== 14) {
+    surface.scaling.x = width / 14;
+    surface.position.x = 7 + width / 2;
+    const uv = surface.getVerticesData("uv")!;
+    for (let i = 0; i < uv.length; i += 2) uv[i] *= width / 14;
+    surface.setVerticesData("uv", uv);
+  }
   const m = surface.material as StandardMaterial;
   m.useAlphaFromDiffuseTexture = false;
   m.diffuseTexture!.hasAlpha = false;

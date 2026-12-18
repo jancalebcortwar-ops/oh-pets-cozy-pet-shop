@@ -1,3 +1,26 @@
+import { stations, rotateStation } from "./game";
+import { finishingTasks } from "./office";
+import {
+  borrow,
+  bridge,
+  counters,
+  laneQueue,
+  expand,
+  expansions,
+  canBuy,
+  permitFor,
+} from "./game";
+import { janitorial, puppy } from "./companion";
+import {
+  care,
+  bank,
+  collectReward,
+  missions,
+  anniversaries,
+  happy,
+  styles,
+} from "./daily";
+import { upgrade7, clockStep, totals } from "./game";
 import { icon } from "./icons";
 import { lighting } from "./art";
 import { type Worker, collections, licensed } from "./game";
@@ -68,7 +91,7 @@ import { rustle, sound, settings, configure } from "./sound";
 import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
-  key = "ohpets.v5";
+  key = "ohpets.v7";
 const read = (k: string) => {
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
@@ -78,7 +101,7 @@ const read = (k: string) => {
 };
 const legacy = read("ohpets.v1");
 let saved: Game | null =
-    read(key) ??
+    upgrade7(read(key) ?? read("ohpets.v5")) ??
     migrateTeam(
       read("ohpets.v4") ??
         upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
@@ -117,6 +140,7 @@ const toast = document.createElement("output");
 document.body.append(toast);
 let timer = 0;
 function say(s: string) {
+  if (settings.notifications === "Off") return;
   toast.textContent = s;
   toast.hidden = false;
   clearTimeout(timer);
@@ -151,6 +175,7 @@ function burst() {
 }
 function save() {
   if (mode === "menu") return;
+  bank(g, settings.dirt === "On");
   if (level(g) > lastLevel) {
     say(
       lastLevel < 5 && level(g) >= 5
@@ -210,6 +235,8 @@ await progress("Preparing checkout");
 const till = checkout();
 await progress("Welcoming our furry friends");
 const illuminate = lighting(room.p, storage.p);
+const cleaner = janitorial(room.p),
+  dog = puppy(room.p);
 const guests = life(
   room.p,
   () => {
@@ -238,6 +265,9 @@ let shelfId = 0,
 let front: Ticket | undefined,
   prevMode = "";
 const shelves = () => g.fixtures.filter((f) => f.bins.length);
+let lane = 0;
+const ready = (i: number) =>
+  guests.ready(g, i) ? laneQueue(g, i)[0] : undefined;
 const desk = () => g.fixtures.find((f) => kind(f) === "Till");
 const stocked = () =>
   g.fixtures.some((f) => sells(f) && f.bins.some((b) => b.n));
@@ -256,12 +286,14 @@ function eta() {
     : "";
 }
 function refresh() {
+  room.resize(g.wing);
   if (mode === "basement") storage.rebuild(g);
   view.rebuild(g, editing);
   dirty = false;
 }
 function switchTo(next: string) {
   if (next === "menu") toast.hidden = true;
+  if (next !== "mop") cleaner.begin();
   stop();
   modal = "";
   mode = next;
@@ -284,7 +316,7 @@ function switchTo(next: string) {
   if (mode === "day") streetView.shutter.scaling.y = 1;
   if (mode === "edit") {
     grid = node(room.p);
-    for (let i = -3; i <= 3; i++)
+    for (let i = -3; i <= 3 + g.wing; i++)
       for (let j = -2; j <= 2; j++)
         box(
           grid,
@@ -300,7 +332,7 @@ function switchTo(next: string) {
   }
   if (["shop", "basement", "edit"].includes(mode)) refresh();
   if (mode === "till") {
-    front = guests.ready(g) ? g.queue[0] : undefined;
+    front = ready(lane);
     till.refresh(front);
   }
   if (mode === "stock") {
@@ -320,6 +352,8 @@ function switchTo(next: string) {
 }
 function start(game: Game) {
   g = game;
+  dog.reset(g);
+  cleaner.begin();
   collecting = !!g.phone?.accepted;
   for (const q of g.queue) {
     q.streak = 0;
@@ -359,7 +393,10 @@ function preview() {
   ghost?.dispose();
   if (!draft) return;
   const fs = g.fixtures.filter((_, i) => i !== editing);
-  ok = !(draft.x === -3 && draft.z === 2) && valid([...fs, draft]);
+  ok =
+    !g.dirt.some((d) => d.x === draft!.x && d.z === draft!.z) &&
+    !(draft.x === -3 && draft.z === 2) &&
+    valid([...fs, draft], g.wing);
   ghost = furniture(room.p, draft, g, "preview");
   const c = ok ? "#48e399" : "#fb514f";
   box(
@@ -405,15 +442,38 @@ function which(x: number, y: number) {
   );
   let a = hit?.pickedMesh as import("@babylonjs/core/node").Node | null;
   const pattern =
-    mode === "stock" ? /^row\d+$/ : /^(f|b|item|parcel|switch|cash)\d+$/;
+    mode === "stock"
+      ? /^row\d+$/
+      : /^(spot|pup|f|b|item|parcel|switch|cash)\d+$/;
   while (a && !pattern.test(a.name)) a = a.parent;
   return a?.name || "";
 }
 function drag(x: number, y: number) {
+  if (mode === "mop") {
+    if (cleaner.scrub(g, x, y, t)) {
+      sound(915);
+      burst();
+      say("Sparkling clean · +4 XP");
+      switchTo("shop");
+    } else updateText(document.querySelector("#coverage"), coverage());
+    return true;
+  }
+  if (mode === "petting") {
+    if (t - lastStroke > 0.7 && which(x, y) === "pup0") {
+      care(g, "stroke");
+      dog.react("stroke", g);
+      sound(730, 0.08);
+      lastStroke = t;
+      save();
+      draw();
+    }
+    return true;
+  }
+
   if (mode !== "edit" || !draft) return false;
   const hit = scene.pick(x, y, (m) => m.parent?.name === "floor");
   if (hit?.pickedPoint) {
-    const a = clamp(Math.round(hit.pickedPoint.x / X), -3, 3),
+    const a = clamp(Math.round(hit.pickedPoint.x / X), -3, 3 + g.wing),
       b = clamp(Math.round(hit.pickedPoint.z / Z), -2, 2);
     if (a !== draft.x || b !== draft.z) {
       draft.x = a;
@@ -427,12 +487,20 @@ let collecting = false,
   station = 0,
   collectRow = false;
 function tap(x: number, y: number) {
-  if (modal || drag(x, y)) return;
+  if (modal || mode === "mop" || mode === "petting" || drag(x, y)) return;
   const id = which(x, y),
     i = Number(id.replace(/\D/g, ""));
   if (mode === "till" && front?.drawer && id.startsWith("cash")) {
     document.getElementById("coin" + i)?.click();
     return;
+  }
+  if (mode === "shop" && id.startsWith("spot")) {
+    cleaner.begin(g.dirt[i]);
+    return switchTo("mop");
+  }
+  if (mode === "shop" && id === "pup0") {
+    modal = "pet";
+    return draw();
   }
   if (id === "switch0") return toggleLight();
   if (mode === "packing" && id.startsWith("parcel")) {
@@ -493,16 +561,21 @@ function tap(x: number, y: number) {
       return;
     }
     if (f.bins.length) stockAt(i, false);
-    else if (kind(f) === "Till") switchTo("till");
+    else if (kind(f) === "Till") {
+      lane = counters(g).indexOf(f);
+      switchTo("till");
+    }
   }
 }
 controls(
   camera,
-  () => !modal && ["shop", "basement", "edit"].includes(mode),
+  () => !modal && ["shop", "basement", "edit", "mop", "petting"].includes(mode),
   save,
   tap,
   drag,
   stop,
+  () => mode === "mop" || mode === "petting",
+  () => (mode === "basement" ? 4.8 : 4.8 + g.wing * X),
   (x, y) => {
     if (mode !== "stock" || modal) return;
     const id = which(x, y);
@@ -553,7 +626,11 @@ function moveItem() {
 }
 function hint() {
   if (g.phase === "Closing")
-    return g.phone?.sealed ? "Waiting for courier" : "Finish the queue at Till";
+    return g.phone?.sealed
+      ? "Waiting for courier"
+      : g.queue.length
+        ? "Finish the queue at Till"
+        : "Shoppers finishing up";
   if (!g.fixtures.some(sells)) return "Edit · Place your first display shelf";
   if (!desk()) return "Edit · Add a till with two clear spaces in front";
   if (!stocked())
@@ -562,12 +639,16 @@ function hint() {
       : g.boxes.length
         ? "Tap a box, then hold a shelf row"
         : "Wholesaler · Order a box of food";
-  if (g.phase === "Morning") return "Ready to open · Tap Open shop";
-  return guests.ready(g) ? "Till · A shopper is ready" : "";
+  if (g.phase === "Morning")
+    return "Ready · ₱25/day + lights ₱1.20/h · B1 ₱0.60/h";
+  const i = counters(g).findIndex((_, i) => guests.ready(g, i));
+  return i >= 0 ? "Till " + (i + 1) + " · A shopper is ready" : "";
 }
 function checkoutUI() {
   const q = front,
-    exit = B("back", "Exit Till", "light");
+    exit =
+      B("back", "Exit Till", "light") +
+      (counters(g).length > 1 ? B("lane", "Till " + (lane + 1) + " ›") : "");
   if (!q)
     return (
       '<footer><div class="hint">Waiting for Customer...</div>' +
@@ -640,7 +721,7 @@ function updateCart() {
   const cost = sum(cart.map((n, i) => n * goods[i].cost * goods[i].size));
   const button = document.querySelector<HTMLButtonElement>("#checkout")!;
   updateText(button, "Order " + money(cost));
-  const off = !cost || cost > g.cash;
+  const off = g.phase === "Report" || !cost || cost > g.cash;
   if (button.disabled !== off) button.disabled = off;
   updateText(
     document.querySelector("#capacity"),
@@ -690,8 +771,17 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.6", "light") +
+      B("settings", "Settings · v0.7", "light") +
       "</div>";
+  else if (mode === "mop" || mode === "petting")
+    s =
+      "<header>" +
+      B("back", "Done", "light") +
+      '<div class="chip" id="coverage">' +
+      (mode === "mop"
+        ? coverage()
+        : "Swipe to pet · Friendship " + g.dog?.bond) +
+      "</div></header>";
   else if (mode === "day")
     s =
       '<div class="title">' +
@@ -703,6 +793,7 @@ function draw() {
           " · " +
           money(g.cash) +
           B("back", "Start Day") +
+          B("settings", "Settings", "light") +
           '<div class="bonus">Welcome rewards · Seven visits<br>' +
           rewards
             .map((r, j) => (j < g.logins.length ? "✓" : "₱" + r))
@@ -779,6 +870,7 @@ function draw() {
     s =
       "<header>" +
       B("back", "Done", "light") +
+      (!draft ? B("expand", "Expand Shop") : "") +
       '<div class="chip">' +
       (draft
         ? ok
@@ -793,7 +885,9 @@ function draw() {
         "<footer>" +
         B("cancel", "Cancel", "light") +
         B("rotate", "Rotate") +
-        (editing >= 0 ? B("sell", "Sell 75%", "coral") : "") +
+        (editing >= 0 && !g.fixtures[editing].free
+          ? B("sell", "Sell 75%", "coral")
+          : "") +
         B(
           "place",
           editing < 0 ? "Buy " + money(catalog[draft.type].price) : "Move",
@@ -805,20 +899,26 @@ function draw() {
       s +=
         '<div class="catalog">' +
         catalog
-          .map((a, i) =>
-            B(
-              "buy" + i,
-              thumb(i, false) +
-                a.name +
-                "<small>" +
-                money(a.price) +
-                " · " +
-                (a.cap ? 3 * a.cap + " slots" : a.kind) +
-                (level(g) < a.level ? " · Lv " + a.level : "") +
-                "</small>",
-              "light",
-              level(g) < a.level,
-            ),
+          .map((a, i) => ({ a, i }))
+          .sort((x, y) => Number(y.i === 19) - Number(x.i === 19))
+          .map(({ a, i }) =>
+            !g.heritage && i < 3
+              ? ""
+              : B(
+                  "buy" + i,
+                  thumb(i, false) +
+                    a.name +
+                    "<small>" +
+                    money(a.price) +
+                    " · " +
+                    (a.cap ? 3 * a.cap + " slots" : a.kind) +
+                    " · 1 tile " +
+                    (permitFor(i) >= 0 ? collections[permitFor(i)].name : "") +
+                    (level(g) < a.level ? " · Lv " + a.level : "") +
+                    "</small>",
+                  "light",
+                  !canBuy(g, i),
+                ),
           )
           .join("") +
         "</div>";
@@ -907,6 +1007,11 @@ function draw() {
   if (["edit", "shop", "basement"].includes(mode) && g.phase !== "Report")
     s +=
       '<div class="tools">' +
+      (mode === "shop"
+        ? B("pet", paw + (g.dog ? "Care" : "Adopt"), "light") +
+          B("mail", "Mail" + (unread() ? " •" : " "), "light") +
+          B("missions", "Missions", "light")
+        : "") +
       B("plan", "Plan", "light") +
       B(
         "lights",
@@ -926,7 +1031,12 @@ function draw() {
     previewBody.root.rotation.x = -0.25;
   }
 
+  if (g.phase === "Closing" && mode !== "menu")
+    s += '<div id="closing" class="chip">' + closingText() + "</div>";
   ui.innerHTML = s;
+}
+function closingText() {
+  return "Closing · " + guests.count() + " remaining";
 }
 function clock() {
   const n = Math.floor(g.minutes);
@@ -971,6 +1081,16 @@ function thumb(i: number, product: boolean) {
     return wrap(
       '<path d="M9 24h46v17H9Z"/><path fill="#fdc384" d="M6 19h52v6H6z"/><rect x="34" y="4" width="20" height="15" rx="3" fill="#396e62"/><circle cx="31" cy="33" r="5" fill="#fff8db"/>',
     );
+  if (i === 26)
+    return wrap(
+      '<ellipse cx="32" cy="29" rx="26" ry="13" fill="#ed9390"/><ellipse cx="32" cy="24" rx="20" ry="9" fill="#fff2ce"/>',
+    );
+  if (i === 27 || i === 28)
+    return wrap(
+      '<path d="M13 16h38l6 19Q32 44 7 35Z" fill="#f79073"/><ellipse cx="32" cy="16" rx="19" ry="7" fill="' +
+        (i === 27 ? "#b47644" : "#65c7ee") +
+        '"/>',
+    );
   const width = 25 + catalog[i].cap * 5,
     x = 32 - width / 2;
   return wrap(
@@ -993,57 +1113,155 @@ function thumb(i: number, product: boolean) {
         .join(""),
   );
 }
+function receipt(l: Game["log"], cash: number) {
+  const a = totals(l),
+    profit = net(l);
+  const lines = (list: [string, number][]) =>
+    list.map(([k, n]) => row(k, money(n))).join("");
+  return (
+    '<div class="slip"><h4>Income</h4>' +
+    lines([
+      ["Product sales", l.sales],
+      ["Online", l.orders],
+      ["Grooming", l.services],
+      ["Tips", l.tips],
+      ["Combos", l.bonus],
+      ["Missions", l.rewards || 0],
+      ["Total income", a.income],
+    ]) +
+    "<h4>Expenses</h4>" +
+    lines([
+      ["Cost sold", l.cost],
+      ["Wages", l.wages],
+      ["Power", l.electricity || 0],
+      ["Pet care", l.care || 0],
+      ["Operations & training", l.expenses],
+      ["Total expenses", a.expenses],
+    ]) +
+    '<h3 style="color:' +
+    (profit < 0 ? "#b04438" : "#207760") +
+    '">' +
+    (profit < 0 ? "Net loss " : "Net profit ") +
+    money(profit) +
+    '</h3></div><div class="slip"><h4>Cash flow</h4>' +
+    (l.partial || l.opening === undefined
+      ? "Earlier build · incomplete cash records"
+      : lines([
+          ["Opening", l.opening],
+          ["Received", a.received],
+          ["Including resale", l.resale],
+          ["Including gifts", l.gifts],
+          ...(l.borrowed ? [["Advance", l.borrowed] as [string, number]] : []),
+          ...(l.repaid ? [["Repaid", l.repaid] as [string, number]] : []),
+          ["Spent", a.spent],
+          ["Wholesale", l.wholesale],
+          ["Fixtures & clothing", l.furniture],
+          ["Licenses", l.permits],
+          ["Expansion", l.expansion],
+          ["Paid expenses", a.expenses - l.cost - l.care],
+        ])) +
+    lines([["Closing cash", cash]]) +
+    "</div>"
+  );
+}
 function report() {
   const l = g.log,
-    best = Math.max(...l.sold);
+    best = Math.max(...l.sold),
+    incoming = sum(g.pending.map((d) => d.skus.length - d.done));
   return panel(
-    "<h3>Day " +
-      g.day +
-      " · " +
+    "<h3>" +
       esc(g.name) +
-      '</h3><div class="report">' +
-      [
-        [
-          "Visitors",
+      " · Day " +
+      g.day +
+      ' · Closed</h3><div class="sheets">' +
+      receipt(l, g.cash) +
+      '<div class="slip"><h4>Shop life</h4>' +
+      row(
+        "Visitors",
+        String(
           g.reviews.length +
             Math.max(0, l.served - g.reviews.filter((a) => a.bought).length),
-        ],
-        ["Purchases", l.served],
-        ["No purchase", g.reviews.filter((a) => !a.bought).length],
-        ["Items", sum(l.sold)],
-        ["Sales", money(l.sales)],
-        ["Grooming", money(l.services)],
-        ["Cost sold", money(l.cost)],
-        ["Wages", money(l.wages)],
-        ["Expenses", money(l.expenses)],
-        ["Tips", money(l.tips)],
-        ["Bonuses", money(l.bonus)],
-        ["Orders", money(l.orders)],
-        ["Net profit", money(net(l))],
-        ["XP", l.xp],
-        ["Rating", g.rating.toFixed(2)],
-        ["Best seller", best ? goods[l.sold.indexOf(best)].name : "—"],
-        ["Balance", money(g.cash)],
-      ]
-        .map(([k, v]) => row(String(k), String(v)))
-        .join("") +
-      "</div>" +
-      B("next", "Next morning") +
+        ),
+      ) +
+      row("Served", String(l.served)) +
+      row("Left empty", String(g.reviews.filter((a) => !a.bought).length)) +
+      row("Items sold", String(sum(l.sold))) +
+      row("Top pick", best ? goods[l.sold.indexOf(best)].name : "—") +
+      row("Rating", g.rating.toFixed(2)) +
+      "<h4>Tomorrow</h4>" +
+      row("Incoming boxes", String(incoming)) +
+      (g.debt ? row("Advance left", money(g.debt)) : "") +
+      row("Team wages", money(sum(g.staff.map((w) => w.salary)))) +
+      row(
+        "Empty displays",
+        String(
+          g.fixtures.filter((f) => sells(f) && !f.bins.some((b) => b.n)).length,
+        ),
+      ) +
+      "<p>Level " +
+      level(g) +
+      " · +" +
+      l.xp +
+      " XP</p>" +
+      B("next", "End the Day", "coral") +
+      "</div></div>" +
       feedback(
         g,
-        { day: g.day, log: g.log, cash: g.cash, reviews: g.reviews },
+        { day: g.day, log: l, cash: g.cash, reviews: g.reviews },
         money,
       ),
     true,
   );
 }
-
 function dialog() {
   if (modal === "staff") return panel(staffPage(), true);
   if (modal === "plan") return panel(plan(), true);
   if (modal === "dress") return wardrobe();
 
   const back = B("resume", "Back", "light");
+  if (modal === "expand")
+    return panel(
+      back +
+        "<h3>Expand Shop</h3><p>Preview · Five rows, two new columns at right</p>" +
+        Array.from(
+          { length: 5 },
+          (_, z) =>
+            '<div style="display:flex;gap:2px;margin:2px">' +
+            Array.from(
+              { length: 9 + g.wing },
+              (_, x) =>
+                '<span style="width:22px;height:14px;background:' +
+                (x >= 7 + g.wing
+                  ? "#58bf99"
+                  : g.fixtures.some((f) => f.x === x - 3 && f.z === 2 - z)
+                    ? "#a36947"
+                    : "#edcb96") +
+                '"></span>',
+            ).join("") +
+            "</div>",
+        ).join("") +
+        expansions
+          .map((a, i) =>
+            row(
+              9 + i * 2 + " × 5 · Lv " + a.level,
+              B(
+                "wing" + i,
+                i * 2 < g.wing ? "Owned" : money(a.price),
+                "",
+                i * 2 !== g.wing || level(g) < a.level || g.cash < a.price,
+              ),
+            ),
+          )
+          .join(""),
+    );
+  if (modal === "letter")
+    return panel(
+      B("toMail", "Mailbox", "light") +
+        "<h3>Day 1 · Welcome to the lane</h3><p>From Mina at Pawberry Rescue</p><p>Our little pup needs a home. You can adopt whenever you’re ready. Keep a box of dry dog food nearby for snack time!</p>" +
+        B("pet", "Meet the pup"),
+    );
+  if (modal === "missions" || modal === "mail" || modal === "pet")
+    return panel(back + activities(), modal === "missions");
   if (modal === "history")
     return panel(
       back +
@@ -1068,6 +1286,7 @@ function dialog() {
               " · Balance " +
               money(s.cash) +
               "</p>" +
+              receipt(s.log, s.cash) +
               feedback(g, s, money) +
               "</details>",
           )
@@ -1079,25 +1298,24 @@ function dialog() {
       '<h3>Name your shop</h3><input id="name" maxlength="22" value="Pawberry Pets"><p>' +
         (saved
           ? "Replace the current save and start over?"
-          : "Starting capital · ₱15,000") +
+          : "Starting capital · ₱1,000 · Regular till and dog food license included") +
         "</p>" +
         B("start", saved ? "Replace save" : "Create shop") +
         back,
     );
   if (modal === "settings")
     return panel(
-      "<h3>Settings</h3>Resolution changes now. Reload for model and texture detail." +
-        Object.entries(settings)
-          .map(([k, v]) =>
-            row(
-              k === "reducedEffects" ? "Reduced Effects" : k,
-              B("opt-" + k, String(v), "light"),
-            ),
-          )
-          .join("") +
+      back +
+        "<h3>Settings · v0.7</h3>" +
+        settingsPanel() +
+        B("importSave", "Import", "light") +
+        (saved
+          ? B("exportSave", "Export", "light") +
+            B("resetGame", "Reset progress", "coral")
+          : "") +
+        (mode !== "menu" ? B("manualSave", "Save now") : "") +
         (document.fullscreenEnabled ? B("full", "Toggle fullscreen") : "") +
-        (mode !== "menu" ? B("home", "Save & return to menu", "light") : "") +
-        back,
+        (mode !== "menu" ? B("home", "Save & return to menu", "light") : ""),
     );
   if (modal === "inspect") {
     const b = g.boxes[selected];
@@ -1151,9 +1369,15 @@ function dialog() {
         '<b id="budget">' +
         money(g.cash) +
         "</b>" +
-        B("checkout", "Order " + money(cost), "", !cost || cost > g.cash) +
+        B(
+          "checkout",
+          "Order " + money(cost),
+          "",
+          g.phase === "Report" || !cost || cost > g.cash,
+        ) +
         B("fill", "Fill Cart", "light") +
-        B("licenses", "Licenses", "light") +
+        (bridge(g) ? B("advance", "Advance " + money(bridge(g))) : "") +
+        B("licenses", "Licenses", "light", g.phase === "Report") +
         '</div><div class="filters"><select aria-label="Category" id="category">' +
         categories
           .map((n, i) => '<option value="' + i + '">' + n + "</option>")
@@ -1242,8 +1466,11 @@ function settle(q: Ticket, auto = false) {
   }
   const visit = g.trips.find((v) => v.who === q.who);
   if (visit) review(g, visit, q);
-  front = undefined;
-  till.paid();
+  guests.depart(g, q.who, true);
+  if (front === q) {
+    front = undefined;
+    till.paid();
+  }
   burst();
   sound(q.method === "Cash" ? 880 : 1050, 0.27);
   say(
@@ -1283,12 +1510,108 @@ ui.onclick = (e) => {
   const i = Number(id.replace(/\D/g, "")),
     q = front,
     scroll = ui.querySelector("article")?.scrollTop ?? 0;
-  if (id === "catalogBack") modal = "order";
+  if (settings.vibration === "On" && "vibrate" in navigator)
+    navigator.vibrate(8);
+  if (id === "exportSave" && saved) {
+    const link = document.createElement("a");
+    link.download = "ohpets-day-" + saved.day + ".json";
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(saved)], { type: "application/json" }),
+    );
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    return;
+  }
+  if (id === "importSave") {
+    importSave();
+    return;
+  }
+  if (id === "manualSave") {
+    save();
+    say("Saved locally");
+    return;
+  }
+  if (id === "resetGame") {
+    if (
+      !confirm(
+        "Start a new shop? Your previous V0.7 save will be backed up locally.",
+      )
+    )
+      return;
+    if (saved) localStorage.setItem(key + ".backup", JSON.stringify(saved));
+    return start(fresh("Pawberry Pets"));
+  }
+  if (id === "advance") {
+    if (
+      confirm(
+        "Borrow " +
+          money(bridge(g)) +
+          " at zero interest? At closing, cash above ₱690 goes toward repayment.",
+      )
+    )
+      borrow(g);
+  } else if (id === "expand") modal = "expand";
+  else if (id.startsWith("wing")) {
+    if (
+      confirm(
+        "Extend the right wall by two columns for " +
+          money(expansions[i].price) +
+          "?",
+      ) &&
+      expand(g, i)
+    )
+      return switchTo("edit");
+  } else if (id === "mail" || id === "missions" || id === "pet") modal = id;
+  else if (id === "adopt" || id === "renameDog") {
+    const name = prompt("Your dog’s name", g.dog?.name ?? "Maple")
+      ?.trim()
+      .slice(0, 18);
+    if (!name) return;
+    if (g.dog) g.dog.name = name;
+    else {
+      g.dog = {
+        name,
+        food: 52,
+        water: 55,
+        joy: 85,
+        energy: 90,
+        bond: 0,
+        collar: false,
+      };
+      dog.reset(g);
+    }
+    modal = "";
+  } else if (
+    id === "collar" &&
+    g.dog &&
+    !g.dog.collar &&
+    g.cash >= 5000 &&
+    confirm("Buy a mint collar for ₱50?")
+  ) {
+    g.dog.collar = true;
+    g.cash -= 5000;
+    g.log.furniture += 5000;
+  } else if (id === "stroke") {
+    dog.react(id, g);
+    return switchTo("petting");
+  } else if (["feed", "water", "play"].includes(id)) {
+    if (!care(g, id)) return say("Check needs and dry food reserves");
+    dog.react(id, g);
+    dirty = true;
+    sound(575, 0.09);
+    return switchTo("petting");
+  } else if (id.startsWith("reward")) collectReward(g, id.slice(6));
+  else if (id === "letter") {
+    if (!g.mailRead.includes(id)) g.mailRead.push(id);
+    modal = "letter";
+  } else if (id === "toMail") modal = "mail";
+  else if (id === "catalogBack") modal = "order";
   else if (id === "licenses") modal = "licenses";
   else if (id.startsWith("permit")) {
     const a = collections[i];
     if (confirm("Unlock " + a.name + " for " + money(a.fee) + "?"))
-      license(g, i);
+      if (license(g, i))
+        say("Unlocked · Add " + catalog[a.shelf].name + " in Edit");
   } else if (id === "fill") {
     goods.forEach((a, k) => {
       const { n, cap, reserve, incoming } = inventory(k);
@@ -1303,7 +1626,7 @@ ui.onclick = (e) => {
     });
   } else if (id.startsWith("career")) tab = i;
   else if (id.startsWith("assignTill")) {
-    g.staff.unshift(...g.staff.splice(i, 1));
+    rotateStation(g, g.staff[i]);
   } else if (id.startsWith("floorJob")) {
     const w = g.staff[i];
     w.zone = 1 - w.zone;
@@ -1325,6 +1648,7 @@ ui.onclick = (e) => {
       )
         return;
       g.cash -= j * 10000;
+      g.log.furniture += j * 10000;
       g.clothes.push(j);
     }
     if (k) w.outfit[k - 1] = j;
@@ -1396,9 +1720,9 @@ ui.onclick = (e) => {
     return select(
       fixture(
         i,
-        i >= 12 && i <= 14 ? 2 : 0,
-        kind(fixture(i, 0, 0)) === "Till" ? -1 : 2,
-        i >= 12 && i <= 14 ? 2 : 0,
+        i === 20 ? -1 : i >= 12 && i <= 14 ? 2 : 0,
+        i === 20 ? -2 : kind(fixture(i, 0, 0)) === "Till" ? -1 : 2,
+        i === 20 || (i >= 12 && i <= 14) ? 2 : 0,
       ),
     );
   else if (id.startsWith("plus")) cart[i] = Math.min(99, cart[i] + 1);
@@ -1472,6 +1796,7 @@ ui.onclick = (e) => {
         if (g.racks < 3 && g.cash >= 80000) {
           g.racks++;
           g.cash -= 80000;
+          g.log.furniture += 80000;
           refresh();
         }
         break;
@@ -1487,7 +1812,7 @@ ui.onclick = (e) => {
         modal = id;
         break;
       case "checkout":
-        if (order(g, cart)) {
+        if (g.phase !== "Report" && order(g, cart)) {
           cart.fill(0);
           modal = "";
           refresh();
@@ -1529,7 +1854,12 @@ ui.onclick = (e) => {
         tomorrow(g);
         wages(g);
         return start(g);
+      case "lane":
+        lane = (lane + 1) % counters(g).length;
+        return switchTo("till");
       case "till":
+        lane =
+          g.queue.find((q) => ready(q.lane))?.lane ?? g.queue[0]?.lane ?? 0;
         if (!desk()) return say("Place a till in Edit first");
         return switchTo("till");
       case "reverse":
@@ -1635,7 +1965,11 @@ engine.runRenderLoop(() => {
       : mode === "till" && front?.drawer
         ? "drawer"
         : mode,
-    camera(),
+    mode === "mop" && cleaner.active
+      ? { x: cleaner.active.x * X, y: cleaner.active.z * Z, z: 1 }
+      : mode === "petting"
+        ? { x: dog.root.position.x, y: dog.root.position.z, z: 1 }
+        : camera(),
     dt,
     t,
   );
@@ -1670,6 +2004,10 @@ engine.runRenderLoop(() => {
       if (u === 1) flying.dispose();
     }
     view.tick(dt);
+    cleaner.sync(g);
+    if (mode !== "edit")
+      dog.tick(g, mode === "petting" && t - lastStroke < 1 ? 0 : dt, t);
+
     if (
       deliveryStep(g, real, (s) => {
         sound(490);
@@ -1682,8 +2020,12 @@ engine.runRenderLoop(() => {
     }
     updateText(document.querySelector("#eta"), eta());
     const unloading = storage.tick(g, t);
-    const running = g.phase !== "Morning" && mode !== "stock";
-    const near = running && guests.tick(g, dt, t);
+    const running = g.phase !== "Morning";
+    if (running && clockStep(g, dt)) {
+      save();
+      draw();
+    }
+    const near = running && mode !== "stock" && guests.tick(g, dt, t);
     const pickup = bench.tick(g.phone, dt, t);
     if (mode === "packing" && g.phone?.sealed && g.phone.progress > 1.4)
       switchTo("shop");
@@ -1694,13 +2036,17 @@ engine.runRenderLoop(() => {
     }
     room.door(g.phase === "Open", near || unloading || pickup, dt);
     if (running) {
-      g.minutes += dt * 1.3;
+      updateText(document.querySelector("#closing"), closingText());
       const clockNode = document.querySelector("#clock");
       if (clockNode && clockNode.textContent !== clock())
         clockNode.textContent = clock();
       if (
         g.phase === "Closing" &&
         guests.empty() &&
+        !g.departures.length &&
+        !finishingTasks(g) &&
+        !g.queue.length &&
+        !g.trips.length &&
         !g.phone?.sealed &&
         !modal &&
         mode === "shop"
@@ -1727,7 +2073,9 @@ engine.runRenderLoop(() => {
         t,
         mode,
         storage.p,
-        running && guests.ready(g) ? g.queue[0] : undefined,
+        (i) => (running ? ready(i) : undefined),
+        lane,
+        cleaner.active,
         settle,
       );
       if (appointments < g.log.appointments && mode === "shop")
@@ -1741,7 +2089,7 @@ engine.runRenderLoop(() => {
       }
     }
     if (mode === "till") {
-      const q = guests.ready(g) ? g.queue[0] : undefined;
+      const q = ready(lane);
       if (front !== q) {
         front = q;
         till.refresh(q);
@@ -1774,6 +2122,11 @@ engine.runRenderLoop(() => {
   scene.render();
 });
 
+function cashierTitle(w: Worker) {
+  const i = stations(g).indexOf(w),
+    desk = counters(g)[i];
+  return desk ? "G · " + catalog[desk.type].name + " " + (i + 1) : "G · Backup";
+}
 function staffPage() {
   const role = careers[tab],
     locked = level(g) < unlock[tab];
@@ -1828,9 +2181,7 @@ function staffPage() {
               ? "G · Reserve racks"
               : "B1 · Lift"
             : tab === 0
-              ? g.staff.find((a) => a.role === "Cashier") === w
-                ? "G · Till"
-                : "G · Backup"
+              ? cashierTitle(w)
               : tab === 6
                 ? "G · Grooming"
                 : "G · " + ["All aisles", "West", "East"][w.zone]) +
@@ -1840,8 +2191,10 @@ function staffPage() {
           B("fire" + i, "Dismiss", "coral") +
           "</div>" +
           B("train" + i, "Train ₱200", "light", w.skill >= 5) +
-          (tab === 0 && g.staff.find((a) => a.role === "Cashier") !== w
-            ? B("assignTill" + i, "Assign Till", "light")
+          (tab === 0 &&
+          (counters(g).length > 1 ||
+            (stations(g).indexOf(w) < 0 && counters(g).length > 0))
+            ? B("assignTill" + i, "Next counter", "light")
             : tab === 3
               ? B("floorJob" + i, "Change floor", "light")
               : [1, 2, 4, 5].includes(tab)
@@ -1888,9 +2241,10 @@ function staffPage() {
   );
 }
 function plan() {
-  const cells = Array.from({ length: 35 }, (_, i) => {
-    const x = (i % 7) - 3,
-      z = 2 - Math.floor(i / 7),
+  const width = 7 + g.wing;
+  const cells = Array.from({ length: width * 5 }, (_, i) => {
+    const x = (i % width) - 3,
+      z = 2 - Math.floor(i / width),
       k = g.fixtures.findIndex((f) => f.x === x && f.z === z);
     if (k === -1)
       return (
@@ -1912,7 +2266,9 @@ function plan() {
     B("resume", "Back", "light") +
     "<b>Shop plan · G</b>" +
     B("lower", "B1 · " + g.boxes.filter((b) => b.basement).length + " boxes") +
-    '</div><div class="map">' +
+    '</div><div class="map" style="overflow:auto;grid-template-columns:repeat(' +
+    width +
+    ',minmax(4rem,1fr))">' +
     cells.join("") +
     '</div><p>Tap to focus · Mint stocked · Gold low · Coral almost empty</p><div class="racks">' +
     Array.from({ length: g.racks }, (_, i) =>
@@ -1980,6 +2336,17 @@ function wardrobe() {
 function toggleLight() {
   const k = Number(mode === "basement");
   g.lamps[k] = !g.lamps[k];
+  if (
+    settings.jobs === "On" &&
+    ((g.phase === "Morning" && g.lamps[k]) ||
+      (g.phase === "Closing" && !g.lamps[k])) &&
+    !g.log.claims.includes(g.phase + " lamp")
+  ) {
+    g.log.claims.push(g.phase + " lamp");
+    g.xp += 3;
+    g.log.xp += 3;
+    say("Lighting job · +3 XP");
+  }
   sound(235, 0.045);
   save();
   draw();
@@ -2026,7 +2393,17 @@ function inventory(i: number) {
     cap,
     reserve,
     incoming,
-    label: "Shelf " + n + " · Reserve " + reserve + " · Incoming " + incoming,
+    label:
+      "Shelf " +
+      n +
+      " · Reserve " +
+      reserve +
+      " · Incoming " +
+      incoming +
+      (licensed(g, i) && !g.fixtures.some((f) => sells(f) && fits(f, i))
+        ? " · Needs " +
+          catalog[collections.find((c) => c.ids.includes(i))!.shelf].name
+        : ""),
   };
 }
 function filterCards() {
@@ -2101,6 +2478,9 @@ function licensePage() {
           a.ids.map((k) => thumb(k, true)).join("") +
           '<div style="clear:both">' +
           a.ids.map((k) => goods[k].name).join(", ") +
+          "<br>" +
+          thumb(a.shelf, false) +
+          catalog[a.shelf].name +
           "</div>" +
           B(
             "permit" + i,
@@ -2113,4 +2493,257 @@ function licensePage() {
       .join("") +
     "</div>"
   );
+}
+let lastStroke = -5;
+function coverage() {
+  const p = cleaner.active;
+  return p
+    ? styles[p.style] +
+        " · Swipe to mop · " +
+        Math.round(
+          100 * (1 - p.bits.toString(2).replaceAll("0", "").length / 16),
+        ) +
+        "%"
+    : "Clean";
+}
+function unread() {
+  return (
+    !g.mailRead.includes("letter") ||
+    anniversaries.some((n) => g.day > n && !g.claimed.includes("gift" + n)) ||
+    (g.logins.length < 7 && !g.logins.includes(new Date().toDateString()))
+  );
+}
+function activities() {
+  if (modal === "pet") {
+    const d = g.dog;
+    if (!d)
+      return (
+        "<h3>Meet your shop companion</h3><p>Adoption is free. Feed dry dog food from a reserve box. Happy pups attract visitors a little sooner.</p>" +
+        B("adopt", "Adopt & name")
+      );
+    return (
+      "<h3>" +
+      esc(d.name) +
+      " · Friendship " +
+      d.bond +
+      "</h3>" +
+      row("Happiness", Math.floor(d.joy) + "%") +
+      row("Fullness", Math.floor(d.food) + "%") +
+      row("Hydration", Math.floor(d.water) + "%") +
+      row("Energy", Math.floor(d.energy) + "%") +
+      (happy(g) ? "Visitors arrive 10% sooner" : "Care boosts visits") +
+      "<p>Feed uses one reserved dry dog food unit.</p>" +
+      B(
+        "feed",
+        "Feed",
+        "",
+        !g.boxes.some((b) => [0, 3, 26].includes(b.sku) && b.n) ||
+          d.food >= 100,
+      ) +
+      B("water", "Water", "", d.water >= 100) +
+      B("stroke", "Pet") +
+      B("play", "Play", "", d.energy < 15) +
+      B("renameDog", "Rename", "light") +
+      (d.collar ? "" : B("collar", "Collar ₱50", "light", g.cash < 5000))
+    );
+  }
+  if (modal === "mail")
+    return (
+      "<h3>Mailbox · Day " +
+      g.day +
+      "</h3>" +
+      row("Seven visits", g.logins.length + "/7") +
+      (g.logins.length < 7 && !g.logins.includes(new Date().toDateString())
+        ? B("claim", "Claim ₱" + rewards[g.logins.length])
+        : "") +
+      anniversaries
+        .filter((n) => g.day > n)
+        .map((n) =>
+          row(
+            n + " days · Guild gift",
+            g.claimed.includes("gift" + n)
+              ? "Claimed"
+              : B("rewardgift" + n, "Collect ₱150"),
+          ),
+        )
+        .join("") +
+      "<h4>" +
+      (g.mailRead.includes("letter") ? "Read" : "Unread") +
+      "</h4>" +
+      B("letter", paw + "Mina · Welcome to the lane", "light")
+    );
+  const all = missions(g, settings.dirt === "On");
+  return (
+    "<h3>Today’s missions</h3>" +
+    (settings.jobs === "On"
+      ? "Optional jobs · Turn lights on during prep or off at closing for +3 XP per phase."
+      : "") +
+    all
+      .map(
+        (a, i) =>
+          (i === 4 ? "<h3>Long-term milestones</h3>" : "") +
+          row(
+            paw +
+              a.title +
+              ' <progress max="' +
+              a.target +
+              '" value="' +
+              a.value +
+              '"></progress> ' +
+              a.value +
+              "/" +
+              a.target,
+            g.claimed.includes(a.id)
+              ? "Claimed"
+              : B(
+                  "reward" + a.id,
+                  "Claim " + money(a.amount),
+                  "",
+                  !g.savedRewards.includes(a.id),
+                ),
+          ),
+      )
+      .join("") +
+    g.savedRewards
+      .filter((id) => !all.some((m) => m.id === id))
+      .map((id) => B("reward" + id, "Earlier mission · ₱20"))
+      .join("")
+  );
+}
+function settingsPanel() {
+  const groups: Record<string, string[]> = {
+    Audio: ["musicEnabled", "music", "soundEnabled", "effects"],
+    Gameplay: [
+      "difficulty",
+      "window",
+      "dirt",
+      "jobs",
+      "notifications",
+      "bubbles",
+    ],
+    Device: [
+      "quality",
+      "battery",
+      "reducedEffects",
+      ...("vibrate" in navigator ? ["vibration"] : []),
+    ],
+  };
+  const labels: Record<string, string> = {
+    music: "Music level",
+    effects: "Effects level",
+    musicEnabled: "Music",
+    soundEnabled: "Sound",
+    window: "Combo seconds",
+    jobs: "Morning & closing jobs",
+    difficulty: "Till difficulty",
+    dirt: "Floor spills",
+    bubbles: "Dialogue",
+    battery: "Battery saver",
+    reducedEffects: "Reduced effects",
+    quality: "Graphics",
+  };
+  return (
+    Object.entries(groups)
+      .map(
+        ([title, items]) =>
+          "<h4>" +
+          title +
+          "</h4>" +
+          items
+            .map((k) => {
+              const v = settings[k as keyof typeof settings];
+              return row(
+                labels[k] ?? k,
+                k === "music" || k === "effects"
+                  ? '<input aria-label="' +
+                      k +
+                      '" type="range" id="' +
+                      k +
+                      '" value="' +
+                      v +
+                      '" min="0" max="100">'
+                  : B("opt-" + k, String(v), "light"),
+              );
+            })
+            .join(""),
+      )
+      .join("") +
+    "<p>Reload to apply model detail. Resolution changes immediately.</p><h4>Local saves</h4>"
+  );
+}
+ui.oninput = (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.id === "effects" || el.id === "music") {
+    settings[el.id] = Number(el.value);
+    localStorage.setItem("ohpets.options7", JSON.stringify(settings));
+  }
+};
+function importSave() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json";
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text(), (k, v) => {
+        if (
+          k === "__proto__" ||
+          k === "constructor" ||
+          (typeof v === "string" &&
+            v.includes("<") &&
+            !["name", "trait"].includes(k))
+        )
+          throw Error();
+        return v;
+      });
+      const loaded = upgrade7(data);
+      if (
+        !loaded ||
+        loaded.revision !== 7 ||
+        typeof loaded.name !== "string" ||
+        !Number.isSafeInteger(loaded.cash) ||
+        !["Morning", "Open", "Closing", "Report"].includes(loaded.phase) ||
+        ![
+          loaded.fixtures,
+          loaded.boxes,
+          loaded.queue,
+          loaded.licenses,
+          loaded.staff,
+          loaded.history,
+          loaded.dirt,
+          loaded.trips,
+          loaded.pending,
+          loaded.log.sold,
+        ].every(Array.isArray) ||
+        loaded.prices.length !== goods.length ||
+        loaded.fixtures.some(
+          (f) => !catalog[f.type] || !Array.isArray(f.bins),
+        ) ||
+        loaded.queue.some(
+          (q) => !counters(loaded)[q.lane] || !q.items.every((i) => goods[i]),
+        )
+      )
+        throw Error();
+      if (
+        !confirm(
+          "Replace your local shop with " +
+            loaded.name +
+            " · Day " +
+            loaded.day +
+            "?",
+        )
+      )
+        return;
+      if (saved) localStorage.setItem(key + ".backup", JSON.stringify(saved));
+      localStorage.setItem(key, JSON.stringify(loaded));
+      mode = "menu";
+      location.reload();
+    } catch {
+      alert(
+        "Could not import this shop. Check the save file and available storage.",
+      );
+    }
+  };
+  input.click();
 }

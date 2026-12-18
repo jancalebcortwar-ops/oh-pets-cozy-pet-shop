@@ -862,3 +862,47 @@ footer .badge {
     display: none;
   }
 }
+#closing {
+  position: absolute;
+  top: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #913e36;
+  color: white;
+  pointer-events: none;
+}
+.sheets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+.slip {
+  padding: 0.7rem;
+  background: #fffdf6;
+  border-radius: 1rem;
+  box-shadow: 0 3px 0 #dfc9a8;
+  font-size: 0.93rem;
+}
+.slip h4 {
+  margin: 0.4em 0;
+  border-bottom: 2px dashed #dfc9a8;
+  color: #964533;
+}
+.slip:last-child {
+  background: #dcf1df;
+}
+.tools {
+  top: 21%;
+  gap: 0.25rem;
+}
+.tools svg,
+.row svg {
+  width: 1.2rem;
+  height: 1.1rem;
+  vertical-align: middle;
+  color: #df8159;
+}
+progress {
+  accent-color: #369881;
+  width: 8rem;
+}

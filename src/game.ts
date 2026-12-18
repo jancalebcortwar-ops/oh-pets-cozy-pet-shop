@@ -68,7 +68,17 @@ Conveyor till|3800|Till|0|3
 Grooming station|4500|Groom|0|4
 Fern|250|Decor|0
 Peach rug|300|Decor|0
-Packing bench|1800|Pack|0|10`
+Packing bench|1800|Pack|0|10
+Puppy pantry|150|Dog|3
+Express Lane|1000|Till|0|5
+Can carousel|420|Wet|4|4
+Royal food rack|680|Food|4|5
+Hang rail|700|Gear|4|9
+Carrier stand|1100|Carrier|3|15
+Luxe pavilion|1800|Luxury|3|20
+Puppy cushion|90|Pet|0
+Food dish|45|Pet|0
+Water dish|45|Pet|0`
   .split("\n")
   .map((s) => {
     const [name, p, kind, c, l] = s.split("|");
@@ -141,6 +151,8 @@ export function deliveryStep(
 }
 export const fixture = (type: number, x: number, z: number, r = 0) => ({
   type,
+  legacy: false,
+  free: false,
   x,
   z,
   r,
@@ -153,8 +165,10 @@ export type Fixture = ReturnType<typeof fixture>;
 export const kind = (f: Fixture) => catalog[f.type].kind;
 export const sells = (f: Fixture) => !!f.bins.length && kind(f) !== "Storage";
 export const fits = (f: Fixture, i: number) =>
-  ["Any", "Storage", goods[i].cat].includes(kind(f)) ||
-  (kind(f) === "Food" && ["Dog", "Cat", "Treat"].includes(goods[i].cat));
+  !f.legacy && permitFor(f.type) >= 0
+    ? collections[permitFor(f.type)].ids.includes(i)
+    : ["Any", "Storage", goods[i].cat].includes(kind(f)) ||
+      (kind(f) === "Food" && ["Dog", "Cat", "Treat"].includes(goods[i].cat));
 const directions = [
   [0, -1],
   [-1, 0],
@@ -167,8 +181,9 @@ export function front(p: Point, r: number, n = 1) {
   const [x, z] = directions[r];
   return { x: p.x + x * n, z: p.z + z * n };
 }
-export const inside = (p: Point) => Math.abs(p.x) <= 3 && Math.abs(p.z) <= 2;
-export function path(fs: Fixture[], start: Point, end: Point) {
+export const inside = (p: Point, wing = 0) =>
+  p.x >= -3 && p.x <= 3 + wing && Math.abs(p.z) <= 2;
+export function path(fs: Fixture[], start: Point, end: Point, wing = 0) {
   const seen = new Set([...fs.map(key), key(start)]),
     q = [[start]];
   for (const route of q) {
@@ -176,7 +191,7 @@ export function path(fs: Fixture[], start: Point, end: Point) {
     if (key(a) === key(end)) return route.slice(1);
     for (let r = 0; r < 4; r++) {
       const b = front(a, r);
-      if (inside(b) && !seen.has(key(b))) {
+      if (inside(b, wing) && !seen.has(key(b))) {
         seen.add(key(b));
         q.push([...route, b]);
       }
@@ -184,35 +199,63 @@ export function path(fs: Fixture[], start: Point, end: Point) {
   }
   return null;
 }
-export function valid(fs: Fixture[]) {
+export function valid(fs: Fixture[], wing = 0) {
   const occupied = new Set(fs.map(key));
   if (
     occupied.size !== fs.length ||
     occupied.has(key(entry)) ||
-    fs.filter((f) => kind(f) === "Till").length > 1
+    occupied.has("-3,2")
   )
     return false;
   // Preserve a reachable work position behind or beside the register.
   for (const f of fs.filter((f) => kind(f) === "Till"))
-    if (![2, 1, 3].some((turn) => path(fs, entry, front(f, (f.r + turn) % 4))))
+    if (
+      ![2, 1, 3].some((turn) =>
+        path(fs, entry, front(f, (f.r + turn) % 4), wing),
+      )
+    )
       return false;
   const queue = new Set<string>();
   for (const f of fs.filter((f) => kind(f) === "Till"))
     for (const n of [1, 2]) {
       const p = front(f, f.r, n);
-      if (!path(fs, entry, p) || key(p) === key(entry)) return false;
+      if (
+        queue.has(key(p)) ||
+        key(p) === "-3,2" ||
+        !path(fs, entry, p, wing) ||
+        key(p) === key(entry)
+      )
+        return false;
       queue.add(key(p));
     }
   return fs.every(
     (f) =>
-      inside(f) &&
+      inside(f, wing) &&
       (kind(f) === "Decor" ||
         kind(f) === "Till" ||
-        (!queue.has(key(front(f, f.r))) && !!path(fs, entry, front(f, f.r)))),
+        (!queue.has(key(front(f, f.r))) &&
+          !!path(fs, entry, front(f, f.r), wing))),
   );
 }
 function ledger() {
   return {
+    borrowed: 0,
+    repaid: 0,
+    opening: 1500000,
+    partial: false,
+    electricity: 0,
+    lightTime: 0,
+    wholesale: 0,
+    furniture: 0,
+    permits: 0,
+    expansion: 0,
+    resale: 0,
+    gifts: 0,
+    rewards: 0,
+    care: 0,
+    ordered: 0,
+    cleaned: 0,
+    fed: 0,
     sales: 0,
     cost: 0,
     sold: goods.map(() => 0),
@@ -255,9 +298,28 @@ export type Worker = {
   outfit: number[];
   zone: number;
 };
-export function fresh(name: string) {
+export function legacyShop(name: string) {
   return {
     name,
+    debt: 0,
+    departures: [] as (Point & { who: number; bought: boolean })[],
+    heritage: true,
+    revision: 7,
+    wing: 0,
+    mailRead: [] as string[],
+    claimed: [] as string[],
+    savedRewards: [] as string[],
+    lifetime: { served: 0, sold: 0, best: 0 },
+    dirt: [] as (Point & { bits: number; style: number })[],
+    dog: null as null | {
+      name: string;
+      food: number;
+      water: number;
+      joy: number;
+      energy: number;
+      bond: number;
+      collar: boolean;
+    },
     day: 1,
     cash: 1500000,
     xp: 0,
@@ -292,7 +354,72 @@ export function fresh(name: string) {
     offered: [] as number[],
   };
 }
-export type Game = ReturnType<typeof fresh>;
+export type Game = ReturnType<typeof legacyShop>;
+export function fresh(name: string): Game {
+  const g = legacyShop(name);
+  g.log.opening = g.cash = 100000;
+  g.heritage = false;
+  g.licenses = [0];
+  g.fixtures.push({ ...fixture(12, 2, -1, 2), free: true });
+  return g;
+}
+export function upgrade7(old: Game | null): Game | null {
+  if (!old) return null;
+  if (old.revision === 7)
+    return {
+      ...legacyShop(old.name),
+      ...old,
+      log: { ...ledger(), ...old.log },
+    };
+  const g = {
+    ...legacyShop(old.name),
+    ...structuredClone(old),
+    revision: 7,
+    log: { ...ledger(), ...old.log, partial: true },
+  };
+  if (
+    !Array.isArray(g.licenses) ||
+    !Array.isArray(g.fixtures) ||
+    !Array.isArray(g.queue)
+  )
+    return null;
+  for (const f of g.fixtures) f.legacy = true;
+  g.clean = true;
+  for (const q of g.queue ?? []) q.lane = 0;
+  if (g.licenses.includes(9))
+    g.licenses = [...new Set([...g.licenses, 11, 12, 13])];
+  return g;
+}
+export function clockStep(g: Game, dt: number) {
+  if (g.phase !== "Open" && g.phase !== "Closing") return false;
+  const minutes = dt * 1.3;
+  g.log.lightTime +=
+    Math.round(minutes * 1000) * (Number(g.lamps[0]) * 2 + Number(g.lamps[1]));
+  g.minutes = Math.min(1260, g.minutes + minutes);
+  if (g.minutes === 1260 && g.phase === "Open") {
+    g.phase = "Closing";
+    return true;
+  }
+  return false;
+}
+export function totals(l: Game["log"]) {
+  const income =
+    l.sales + l.services + l.orders + l.bonus + l.tips + (l.rewards || 0);
+  const paid = l.wages + l.expenses + (l.electricity || 0);
+  return {
+    income,
+    expenses: paid + l.cost + (l.care || 0),
+    received: income + (l.borrowed || 0) + (l.resale || 0) + (l.gifts || 0),
+    spent:
+      paid +
+      (l.repaid || 0) +
+      l.wholesale +
+      l.furniture +
+      l.permits +
+      l.expansion,
+  };
+}
+
 export const level = (g: Game) => 1 + Math.floor(g.xp / 100);
 export function earn(g: Game, n: number) {
   g.xp += n;
@@ -303,25 +430,41 @@ export function place(g: Game, f: Fixture, index = -1) {
     fs = g.fixtures.slice();
   if (
     g.phase !== "Morning" ||
-    (index < 0 && (a.price > g.cash || level(g) < a.level))
+    (index < 0 && (a.price > g.cash || !canBuy(g, f.type)))
   )
     return false;
   if (g.phone?.sealed) return false;
-  if (f.x === -3 && f.z === 2) return false;
+  if ((f.x === -3 && f.z === 2) || g.dirt.some((d) => key(d) === key(f)))
+    return false;
   if (index < 0) fs.push(f);
   else {
     if (fs[index]?.type !== f.type) return false;
-    fs[index] = { ...f, bins: fs[index].bins };
+    fs[index] = {
+      ...f,
+      legacy: fs[index].legacy,
+      free: fs[index].free,
+      bins: fs[index].bins,
+    };
   }
-  if (!valid(fs)) return false;
+  if (!valid(fs, g.wing)) return false;
   g.fixtures = fs;
-  if (index < 0) g.cash -= a.price;
+  if (index < 0) {
+    g.cash -= a.price;
+    g.log.furniture += a.price;
+  }
   return true;
 }
 export function sell(g: Game, i: number) {
-  if (g.phone?.sealed || g.phase !== "Morning" || !g.fixtures[i]) return;
+  if (
+    g.phone?.sealed ||
+    g.phase !== "Morning" ||
+    !g.fixtures[i] ||
+    g.fixtures[i].free
+  )
+    return;
   const [f] = g.fixtures.splice(i, 1);
   for (const b of f.bins) if (b.n) storeBox(g, { ...b });
+  g.log.resale += catalog[f.type].price * 0.75;
   g.cash += catalog[f.type].price * 0.75;
 }
 export const available = (g: Game, i: number) =>
@@ -344,6 +487,8 @@ export function order(g: Game, cart: number[]) {
   );
   if (!total || total > g.cash) return false;
   g.cash -= total;
+  g.log.wholesale += total;
+  g.log.ordered += sum(cart);
   g.pending.push({
     remaining: 15,
     travel: 0,
@@ -399,7 +544,7 @@ export function migrate(old: {
   hand: number;
   sold: number[];
 }) {
-  const g = fresh(old.name);
+  const g = legacyShop(old.name);
   g.cash = old.cash * 100;
   g.xp = old.xp;
   g.day = old.day;
@@ -430,12 +575,16 @@ export function tomorrow(g: Game) {
   if (g.phase !== "Report") return;
   g.day++;
   g.phase = "Morning";
+  g.lifetime.served += g.log.served;
+  g.lifetime.sold += sum(g.log.sold);
+  g.lifetime.best = Math.max(g.lifetime.best, g.log.best);
   g.log = ledger();
+  g.log.opening = g.cash;
   g.reviews = [];
   g.trips = [];
   g.recent = [];
   g.minutes = 480;
-  g.clean = false;
+  g.clean = !g.dirt.length;
 }
 
 export const denominations = [
@@ -461,6 +610,7 @@ export function ticket(
   const prices = items.map((i) => g.prices[i]),
     total = sum(prices);
   return {
+    lane: 0,
     items,
     who,
     prices,
@@ -508,7 +658,7 @@ export function pay(
 ) {
   if (
     !q ||
-    q !== g.queue[0] ||
+    q !== laneQueue(g, q.lane)[0] ||
     !q.items.length ||
     !q.scan.every(Boolean) ||
     !["Open", "Closing"].includes(g.phase)
@@ -526,7 +676,7 @@ export function pay(
       : 0;
   const xp =
     8 + 2 * q.items.length + (q.errors ? 0 : 3) + Math.floor(bonus / 500);
-  g.queue.shift();
+  g.queue.splice(g.queue.indexOf(q), 1);
   l.sales += q.total;
   l.bonus += bonus;
   l.tips += tip;
@@ -543,19 +693,21 @@ export function pay(
   earn(g, xp);
   return { sale: q.total, tip, bonus, xp };
 }
-export const net = (l: Game["log"]) =>
-  l.sales +
-  l.services +
-  l.orders +
-  l.bonus +
-  l.tips -
-  l.cost -
-  l.wages -
-  l.expenses;
+export const net = (l: Game["log"]) => totals(l).income - totals(l).expenses;
 export function closeDay(g: Game) {
-  if (g.phase !== "Closing" || g.queue.length) return;
+  if (
+    g.phase !== "Closing" ||
+    g.queue.length ||
+    g.trips.length ||
+    g.departures.length
+  )
+    return;
   g.log.expenses += 2500;
-  g.cash -= 2500;
+  g.log.electricity = Math.round(g.log.lightTime / 1000);
+  g.cash -= 2500 + g.log.electricity;
+  g.log.repaid = Math.min(g.debt, Math.max(0, g.cash - 69000));
+  g.debt -= g.log.repaid;
+  g.cash -= g.log.repaid;
   g.phase = "Report";
 }
 export function basketSize(g: Game) {
@@ -610,22 +762,128 @@ export function reserve(g: Game, list: number[], who: number, prior?: Ticket) {
       prior.total += g.prices[sku];
     }
     Object.assign(prior, tender(prior.total));
-  } else if (list.length) g.queue.push(ticket(g, list, who));
+  } else if (list.length) {
+    const q = ticket(g, list, who);
+    const desks = counters(g),
+      staffed = stations(g);
+    q.lane =
+      desks
+        .map((_, i) => i)
+        .sort(
+          (a, b) =>
+            laneQueue(g, a).length - laneQueue(g, b).length ||
+            Number(!!staffed[b]) - Number(!!staffed[a]) ||
+            Number(desks[b].type === 20) - Number(desks[a].type === 20),
+        )[0] ?? 0;
+    g.queue.push(q);
+  }
 }
 
+export const counters = (g: Game) =>
+  g.fixtures.filter((f) => kind(f) === "Till");
+export const laneQueue = (g: Game, lane: number) =>
+  g.queue.filter((q) => q.lane === lane);
+function collection(
+  name: string,
+  ids: number[],
+  level: number,
+  price: number,
+  shelf: number,
+) {
+  for (const i of ids) goods[i].level = level;
+  return { name, ids, level, fee: price * 100, shelf };
+}
+// Array indices are persistent license IDs. Preserve the original starter treats.
 export const collections = [
-  { name: "Dog food", ids: [0, 3], fee: 0 },
-  { name: "Cat food", ids: [1, 4], fee: 0 },
-  { name: "Starter treats", ids: [2], fee: 0 },
-  { name: "Wet food", ids: [5, 6], fee: 25000 },
-  { name: "Pet treats", ids: [7, 8, 9], fee: 30000 },
-  { name: "Vitamins", ids: [10, 11], fee: 45000 },
-  { name: "Grooming", ids: [12, 13], fee: 40000 },
-  { name: "Cat litter", ids: [14], fee: 30000 },
-  { name: "Toys & accessories", ids: [15, 16, 17, 18, 19], fee: 65000 },
-  { name: "Premium accessories", ids: [20, 21, 22, 23, 24, 25], fee: 85000 },
-  { name: "Premium food", ids: [26, 27], fee: 90000 },
-].map((a) => ({ ...a, level: goods[a.ids[0]].level }));
+  collection("Dog food", [0, 3], 1, 0, 19),
+  collection("Cat food", [1, 4], 2, 300, 4),
+  collection("Bunny treats", [2], 3, 120, 5),
+  collection("Wet food", [5, 6], 4, 600, 21),
+  collection("Pet treats", [7, 8, 9], 3, 450, 5),
+  collection("Vitamins", [10, 11], 10, 2200, 6),
+  collection("Hygiene", [12, 13], 7, 1250, 7),
+  collection("Cat litter", [14], 6, 1000, 9),
+  collection("Toys", [15, 16, 17, 18, 19], 8, 1500, 8),
+  collection("Accessories", [20, 21, 24], 9, 1800, 23),
+  collection("Premium food", [26, 27], 5, 850, 22),
+  collection("Beds", [22], 12, 3000, 10),
+  collection("Carriers", [23], 15, 4500, 24),
+  collection("Luxury", [25], 20, 7500, 25),
+];
+export function permitFor(type: number) {
+  return type === 3
+    ? 0
+    : type === 5
+      ? -1
+      : collections.findIndex((c) => c.shelf === type);
+}
+export function canBuy(g: Game, type: number) {
+  if (type >= 26) return !!g.dog;
+  const id = permitFor(type);
+  if ([0, 1, 2].includes(type) && !g.heritage) return false;
+  if (type === 5) return g.licenses.includes(2) || g.licenses.includes(4);
+  return level(g) >= catalog[type].level && (id < 0 || g.licenses.includes(id));
+}
+export const expansions = [
+  { level: 5, price: 250000 },
+  { level: 10, price: 600000 },
+  { level: 15, price: 1200000 },
+  { level: 20, price: 2500000 },
+];
+export function expand(g: Game, index: number) {
+  const a = expansions[index];
+  if (
+    !a ||
+    g.phase !== "Morning" ||
+    index * 2 !== g.wing ||
+    level(g) < a.level ||
+    g.cash < a.price
+  )
+    return false;
+  g.wing += 2;
+  g.log.expansion += a.price;
+  g.cash -= a.price;
+  return true;
+}
 export function licensed(g: Game, i: number) {
   return g.licenses.some((k) => collections[k]?.ids.includes(i));
+}
+
+// Operating float is financing, never sales. Keep the next shelf and box affordable.
+export function bridge(g: Game) {
+  if (
+    g.cash >= 69000 ||
+    g.phase !== "Morning" ||
+    g.debt ||
+    g.pending.length ||
+    g.boxes.length ||
+    g.fixtures.some((f) => f.bins.some((b) => b.n))
+  )
+    return 0;
+  return 69000 - g.cash;
+}
+export function borrow(g: Game) {
+  const amount = bridge(g);
+  if (!amount) return false;
+  g.log.borrowed += amount;
+  g.debt = amount;
+  g.cash += amount;
+  return true;
+}
+// Cashier zones are one-based preferences. Fill vacant stations in roster order.
+export function stations(g: Game) {
+  const desks = counters(g);
+  const workers = g.staff.filter((w) => w.role === "Cashier");
+  const slots = desks.map((_, i) => workers.find((w) => w.zone === i + 1));
+  const waiting = workers.filter((w) => !slots.includes(w));
+  return slots.map((w) => w ?? waiting.shift());
+}
+export function rotateStation(g: Game, w: Worker) {
+  const slots = stations(g);
+  if (w.role !== "Cashier" || !slots.length || !g.staff.includes(w)) return;
+  const index = slots.indexOf(w),
+    next = (index + 1) % slots.length;
+  const other = slots[next];
+  if (other) other.zone = index + 1;
+  w.zone = next + 1;
 }

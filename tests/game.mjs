@@ -2,7 +2,7 @@ import { deliveryStep } from "../src/game.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  fresh,
+  legacyShop as fresh,
   goods,
   fixture,
   place,

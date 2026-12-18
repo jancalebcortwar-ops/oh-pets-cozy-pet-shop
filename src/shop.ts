@@ -25,6 +25,7 @@ import {
 import { goods, catalog, kind, type Fixture, type Game } from "./game";
 export function shop() {
   const p = node(null);
+  const right = node(p);
   const floor = node(p, 0, 0, 0, "floor");
   box(floor, 0, -0.11, 0, 14, 0.22, 10, wood);
   parquet(floor);
@@ -100,7 +101,7 @@ export function shop() {
     if (i < -10 || i > -6) box(p, i * 0.4, 0.67, 3.96, 0.39, 1.34, 0.13, mint);
   box(p, 2, 1.38, 3.91, 8, 0.12, 0.25, pine);
   for (const i of [-1, 1]) {
-    box(p, i * 6.75, 3.2, 0, 0.2, 6.4, 10, mint);
+    box(i > 0 ? right : p, i * 6.75, 3.2, 0, 0.2, 6.4, 10, mint);
     box(p, i * 5.23, 2.4, 3.91, 1.53, 2.13, 0.16, wood);
     box(p, i * 5.23, 2.4, 3.81, 1.34, 1.94, 0.08, "#91d7dd");
     box(p, i * 5.23, 2.4, 3.71, 0.08, 2, 0.1, milk);
@@ -108,8 +109,8 @@ export function shop() {
   }
   // Wainscoting, window valances and a repeating wallpaper pattern.
   for (const side of [-1, 1]) {
-    box(p, side * 6.63, 0.64, 0, 0.12, 1.28, 10, pine);
-    box(p, side * 6.55, 1.3, 0, 0.18, 0.12, 10, wood);
+    box(side > 0 ? right : p, side * 6.63, 0.64, 0, 0.12, 1.28, 10, pine);
+    box(side > 0 ? right : p, side * 6.55, 1.3, 0, 0.18, 0.12, 10, wood);
     for (let j = -2; j <= 2; j++)
       ball(
         p,
@@ -154,8 +155,42 @@ export function shop() {
     return a;
   });
   pack(p);
+  let wing = -1,
+    extension = node(p);
   return {
     p,
+    resize(width: number) {
+      if (width === wing) return;
+      wing = width;
+      right.position.x = width * X;
+      extension.dispose();
+      extension = node(p);
+      const floor = node(extension, 0, 0, 0, "floor");
+      if (width) {
+        parquet(floor, 0.006, width * X);
+        box(floor, 7 + (width * X) / 2, -0.11, 0, width * X, 0.22, 10, wood);
+      }
+      for (let i = 0; i < width; i++) {
+        const x = 6.85 + (i + 0.5) * X;
+
+        box(extension, x, 3, 4.12, X, 6, 0.2, "#fff0cd");
+        box(extension, x, 0.65, 3.95, X, 1.3, 0.14, mint);
+        box(extension, x, 1.37, 3.94, X, 0.1, 0.21, pine);
+        box(extension, x, 6.1, 2.9, X, 0.13, 2.5, oak);
+        if (i % 2 === 0) {
+          box(extension, x, 2.5, 3.94, 1.38, 1.9, 0.12, "#95d7d7");
+          for (const dx of [-0.7, 0, 0.7])
+            box(extension, x + dx, 2.5, 3.82, 0.08, 2, 0.09, milk);
+          trim(extension, x, 1.49, 3.7, 1.59, 0.13, 0.4, oak);
+          blossoms(extension, x, 1.63, 3.63);
+          box(extension, x, 4.9, 2, 0.068, 2.7, 0.068, pine);
+          box(extension, x, 5.14, 0, 0.22, 0.23, 8, wood);
+          pot(extension, x, 3.5, 2, 0.6, 0.16, gold);
+          pot(extension, x, 3.38, 2, 0.4, 0.1, milk);
+        }
+      }
+      pack(extension);
+    },
     door(open: boolean, near: boolean, dt: number) {
       signs[0].setEnabled(!open);
       signs[1].setEnabled(open);
@@ -209,6 +244,47 @@ export const X = 1.59,
   Z = 1.46;
 export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
   const a = catalog[f.type];
+  if ([4, 5, 8, 19].includes(f.type)) {
+    const c =
+      f.type === 4
+        ? pink
+        : f.type === 5
+          ? gold
+          : f.type === 8
+            ? mint
+            : "#ed9457";
+    for (let i = -3; i <= 3; i++)
+      ball(p, i * 0.34, 2.64, -0.39, 0.357, 0.32, 0.32, i % 2 ? milk : c);
+    if (f.type === 4)
+      for (const k of [-1, 1])
+        trim(p, k * 0.96, 2.83, 0, 0.28, 0.28, 0.19, pink).rotation.z = 0.79;
+  }
+  if ([9, 21, 23, 6, 7].includes(f.type))
+    for (const y of [0.33, 1.11, 1.89]) {
+      trim(p, 0, y, -0.52, 2.24, 0.056, 0.058, f.type === 9 ? ink : gold);
+      if (f.type === 23 || f.type === 21)
+        for (const x of [-0.75, -0.25, 0.25, 0.75])
+          pot(
+            p,
+            x,
+            y + (f.type === 23 ? 0.44 : 0.08),
+            -0.53,
+            0.046,
+            f.type === 23 ? 0.29 : 0.18,
+            pine,
+          );
+      if (f.type === 6) trim(p, 0, y + 0.26, -0.5, 0.052, 0.7, 0.06, milk);
+    }
+  if ([10, 22, 24, 25].includes(f.type)) {
+    trim(p, 0, 2.78, 0, 2.58, 0.19, 1.12, f.type === 22 ? gold : pine);
+    if (f.type === 25)
+      for (const k of [-1, 1])
+        trim(p, k * 0.59, 3, 0, 1.42, 0.14, 1.15, pink).rotation.z = -k * 0.34;
+    if (f.type === 24)
+      for (const k of [-1, 1])
+        for (const z of [-0.26, 0, 0.26])
+          pot(p, k * 1.22, 1.4, z, 0.05, 2.54, ink);
+  }
   const metal = f.type === 11 || f.type === 8,
     premium = f.type === 2 || a.level > 1;
   const frame = metal ? "#526e88" : premium ? pine : wood;
@@ -293,12 +369,18 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
     n.scaling.set(0.57, 0.76, 0.74);
   } else if (kind(f) === "Till") {
     const { desk } = counter(n);
-    desk.scaling.set(0.406 + (f.type - 12) * 0.022, 0.83, 0.82);
+    desk.scaling.set(0.406 + Math.min(2, f.type - 12) * 0.022, 0.83, 0.82);
     desk.rotation.y = Math.PI;
     if (f.type >= 13) {
       for (const side of [-1, 1])
         trim(n, 0.48 * side, 0.49, -0.528, 0.34, 0.62, 0.03, milk);
       trim(n, 0, 0.11, -0.532, 1.39, 0.11, 0.046, gold);
+    }
+    if (f.type === 20) {
+      trim(n, 0, 1.83, 0.44, 1.28, 0.34, 0.11, pine);
+      label(n, 0, 1.83, 0.37, 1.16, 0.25, "EXPRESS", milk);
+      label(n, 0, 1.83, 0.51, 1.16, 0.25, "EXPRESS", milk).rotation.y = Math.PI;
+      trim(n, 0, 1.44, 0.44, 0.08, 0.65, 0.08, gold);
     }
     if (f.type === 14) {
       trim(n, 0.51, 1.31, 0, 0.063, 0.6, 0.064, pine);
@@ -316,6 +398,17 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
     const a = node(n, 0, 1.04, 0);
     a.scaling.setAll(0.68);
     crate(a, 0, 0);
+  } else if (kind(f) === "Pet") {
+    if (f.type === 26) {
+      ball(n, 0, 0.13, 0, 1.5, 0.33, 1.23, pink);
+      ball(n, 0, 0.223, -0.03, 1.33, 0.21, 1.03, milk);
+      for (const i of [-1, 1])
+        ball(n, 0.61 * i, 0.26, 0, 0.24, 0.37, 1.03, pink);
+      ball(n, 0, 0.34, 0.42, 1.32, 0.41, 0.32, pink);
+    } else {
+      pot(n, 0, 0.09, -0.48, 0.44, 0.17, f.type === 27 ? pink : mint, 1.22);
+      pot(n, 0, 0.18, -0.48, 0.35, 0.02, f.type === 27 ? wood : "#78cae6");
+    }
   } else if (f.type === 16) plant(n, 0, 0);
   else if (f.type === 17) {
     pot(n, 0, 0.016, 0, 1.48, 0.03, pink);
