@@ -67,7 +67,7 @@ import {
   catalog,
   fixture,
   valid,
-  place,
+  editPlacement,
   sell,
   sells,
   available,
@@ -276,9 +276,9 @@ const guests = life(
     if (mode === "shop" && !modal) say(s);
   },
 );
-import { thirdSlot, stow } from "./game";
+import { thirdSlot } from "./game";
 import { workerBlocks } from "./office";
-let undoMove: Fixture | undefined;
+let undoMove: ReturnType<typeof editPlacement>;
 function safe(p: Fixture, i: number) {
   const f = g.fixtures[i];
   return (
@@ -952,7 +952,7 @@ function draw() {
       B("back", "Done", "light") +
       (!draft ? B("decor", "Decor") : "") +
       (!draft && g.phase === "Morning" ? B("expand", "Expand Shop") : "") +
-      (!draft && undoMove ? B("undoMove", "Undo move") : "") +
+      (!draft && undoMove ? B("undoMove", "Undo") : "") +
       '<div class="chip">' +
       (draft
         ? catalog[draft.type].name +
@@ -2226,10 +2226,10 @@ ui.onclick = (e) => {
         }
         return;
       case "undoMove": {
-        const f = undoMove,
-          i = g.fixtures.findIndex((s) => s.id === f?.id);
-        if (!f || i < 0 || !safe(f, i) || !place(g, f, i))
-          return say("Path busy");
+        if (!undoMove) return;
+        const f = undoMove.target,
+          i = g.fixtures.findIndex((s) => s.id === f.id);
+        if (!safe(f, i) || !undoMove.run()) return say("Path busy");
         undoMove = undefined;
         return switchTo("edit");
       }
@@ -2246,23 +2246,31 @@ ui.onclick = (e) => {
               "?",
           ) &&
           improve(g, g.fixtures[editing])
-        )
-          return switchTo("edit");
-        return;
-      case "storeItem":
-        if (draft && safe(g.fixtures[editing], editing) && stow(g, editing))
-          return switchTo("edit");
-        return say("Empty shelf or wait for access");
-      case "place": {
-        const old = g.fixtures[editing];
-        if (draft && safe(draft, editing) && place(g, draft, editing)) {
-          undoMove = old;
+        ) {
+          undoMove = undefined;
           return switchTo("edit");
         }
-        return say("Check funds, access and till limit");
+        return;
+      case "storeItem":
+      case "place": {
+        const store = id === "storeItem";
+        const target = store ? g.fixtures[editing] : draft;
+        if (target && safe(target, editing)) {
+          const action = editPlacement(g, target, editing, store);
+          if (action) {
+            undoMove = action;
+            return switchTo("edit");
+          }
+        }
+        return say(
+          store
+            ? "Empty the shelf or wait for access"
+            : "Check funds and access",
+        );
       }
       case "sell":
         if (confirm("Sell furniture for 75%? Stock returns to boxes.")) {
+          undoMove = undefined;
           sell(g, editing);
 
           return switchTo("edit");

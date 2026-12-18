@@ -1066,3 +1066,51 @@ export function stow(g: Game, i: number) {
     v.seen = v.seen.filter((n) => n !== i).map((n) => (n > i ? n - 1 : n));
   return true;
 }
+
+// Remember the one placement, never a snapshot of the running shop.
+// The returned action is valid only in this session and for this exact fixture.
+export function editPlacement(
+  g: Game,
+  draft: Fixture,
+  index: number,
+  store = false,
+) {
+  const prior = g.fixtures[index];
+  const wasStored = g.stored.some((f) => f.id === draft.id);
+  if (store) {
+    if (!prior || !stow(g, index)) return;
+    return {
+      target: prior,
+      run: () => g.stored.includes(prior) && place(g, prior),
+    };
+  }
+  if (!place(g, draft, index)) return;
+  const placed = g.fixtures[index < 0 ? g.fixtures.length - 1 : index];
+  const tier = placed.tier;
+  return {
+    target: prior ?? placed,
+    run: () => {
+      const i = g.fixtures.indexOf(placed);
+      if (i === -1 || placed.tier !== tier || g.phase === "Report")
+        return false;
+      if (prior) return place(g, prior, i);
+      if (wasStored) return stow(g, i);
+      if (
+        placed.bins.some((b) => b.n) ||
+        placed.free ||
+        (g.phone?.sealed && kind(placed) === "Pack")
+      )
+        return false;
+      const price = catalog[placed.type].price;
+      if (g.log.furniture < price) return false;
+      if (kind(placed) === "Till" && g.phase !== "Morning") return false;
+      if (placed.bins.length || kind(placed) === "Decor") {
+        if (!stow(g, i)) return false;
+        g.stored.pop();
+      } else g.fixtures.splice(i, 1);
+      g.log.furniture -= price;
+      g.cash += price;
+      return true;
+    },
+  };
+}
