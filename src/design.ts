@@ -26,35 +26,70 @@ export const accents = [
     level: i > 3 ? 2 : 1,
   })),
 );
-export const sections = ["Wallpaper", "Lower wall", "Floor", "Shopfront"];
+export const exteriorParts = [
+  "Sign",
+  "Facade",
+  "Awning",
+  "Entrance",
+  "Window boxes",
+  "Plants",
+  "Lights",
+];
+export const sections = [
+  "Wallpaper",
+  "Lower wall",
+  "Floor",
+  "Shopfront theme",
+  ...exteriorParts,
+];
+export function frontage(values: number[]) {
+  return exteriorParts.map((_, j) =>
+    values[4 + j] ? values[4 + j] - 1 : values[3],
+  );
+}
+
 export const options = [
   "Classic|Cream|Peach|Sage|Lavender|Sky blue|Rose|Mint stripes|Polka dots",
   "Classic|Match wall|Cream panels|Wood paneling|White tiles|Brick|Green tiles|Pink tiles",
   "Parquet|Mint tiles|Terracotta|Mosaic|Black & white|Gold checker|Herringbone|Large tiles|Mini checker|Stone",
   "Original|Strawberry café|Moonlit garden|Honey parade",
+  ...exteriorParts.map(() => "Follow theme|Original|Strawberry|Moonlit|Honey"),
 ].map((s, k) =>
   s.split("|").map((name, i) => ({
     name,
     level: i > 6 ? 3 : 1,
-    price: !i ? 0 : k === 3 ? 50000 : i * 2500 + 5000,
+    price:
+      k > 3 ? (i < 2 ? 0 : 10000) : !i ? 0 : k === 3 ? 50000 : i * 2500 + 5000,
   })),
 );
 export function designs() {
   return {
     owned: [] as number[],
-    active: [0, 0, 0, 0],
-    previous: [0, 0, 0, 0],
+    active: sections.map(() => 0),
+    previous: sections.map(() => 0),
   };
+}
+export function designCost(g: Game, id: number) {
+  const k = Math.floor(id / 10),
+    i = id % 10;
+  // Bought sets include each of the parts, even after switching themes.
+  if (
+    g.design.owned.includes(id) ||
+    (k > 3 && g.design.owned.includes(30 + i - 1))
+  )
+    return 0;
+  return options[k][i].price;
 }
 export function applyDesign(g: Game, id: number, l: number) {
   const k = Math.floor(id / 10),
     i = id % 10,
     a = options[k]?.[i];
   if (!a || a.level > l) return false;
-  if (!g.design.owned.includes(id) && a.price) {
-    if (g.cash < a.price) return false;
-    g.cash -= a.price;
-    g.log.furniture += a.price;
+  const cost = designCost(g, id);
+  if (cost) {
+    if (g.cash < cost) return false;
+    g.cash -= cost;
+    g.log.furniture += cost;
     g.design.owned.push(id);
   }
   if (g.design.active[k] !== i) {
@@ -65,7 +100,7 @@ export function applyDesign(g: Game, id: number, l: number) {
 }
 export const appealLimit = 30;
 export function appeal(g: Game) {
-  let n = g.design.active[3] ? 5 : 0;
+  let n = frontage(g.design.active).some(Boolean) ? 5 : 0;
   const seen = new Map<number, number>();
   for (const { type } of g.fixtures) {
     const group = accents[type - 29]?.group;

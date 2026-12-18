@@ -1,3 +1,4 @@
+import { frontage } from "./design";
 import {
   node,
   N,
@@ -264,7 +265,7 @@ export function studio(room: N, street: N) {
     outside.dispose();
     walls = node(room);
     outside = node(street);
-    const [paint, base, floor, shop] = values,
+    const [paint, base, floor] = values,
       dx = wing * 1.59;
     function skin(
       k: number,
@@ -376,40 +377,60 @@ export function studio(room: N, street: N) {
             h,
           ).rotation.y = (-side * Math.PI) / 2;
       }
-    if (shop) {
-      const color = swatches[3][shop];
-      box(outside, 0, 4.21, -0.09, 7.6, 2.28, 0.04, color);
-      trim(outside, 0, 4.48, -0.53, 4.77, 1.11, 0.08, color);
-      label(outside, 0, 4.48, -0.59, 4.08, 0.87, "Oh! Pets", milk);
-      for (let j = -12; j <= 12; j++) {
-        box(
-          outside,
-          j * 0.35,
-          5.61,
-          0.12,
-          0.35,
-          0.25,
-          2.7,
-          j % 2 ? milk : color,
-        ).rotation.x = -0.32;
+    const [sign, wall, canopy, door, windowBox, flowers, lights] =
+        frontage(values),
+      palette = swatches[3];
+    if (wall) box(outside, 0, 4.21, -0.09, 7.6, 2.28, 0.04, palette[wall]);
+    if (sign) {
+      trim(outside, 0, 4.48, -0.53, 4.77, 1.11, 0.08, palette[sign]);
+      label(outside, 0, 4.48, -0.59, 3.64, 0.87, "Oh! Pets", milk);
+      for (const x of [-2.04, 2.04])
+        ball(outside, x, 4.48, -0.61, 0.24, 0.24, 0.07, gold);
+    }
+    for (let j = -12; j <= 12; j++) {
+      if (canopy) {
+        const stripe = j % (canopy === 3 ? 3 : 2) ? milk : palette[canopy];
+        box(outside, j * 0.35, 5.61, 0.12, 0.35, 0.25, 2.7, stripe).rotation.x =
+          -0.32;
+        ball(outside, j * 0.35, 5.15, -1.17, 0.36, 0.37, 0.22, stripe);
+      }
+      if (lights && j % 2)
         ball(
           outside,
           j * 0.35,
-          5.15,
-          -1.17,
-          0.36,
-          0.37,
-          0.22,
-          j % 2 ? milk : color,
+          4.96,
+          -1.15,
+          0.14,
+          0.2,
+          0.14,
+          ["", gold, "#b5edff", "#ffb9bd"][lights],
         );
-        if (j % 2) ball(outside, j * 0.35, 4.96, -1.15, 0.12, 0.18, 0.12, gold);
-      }
-      for (const k of [-1, 1]) {
-        blossoms(outside, k * 2.39, 0.84, -0.77);
-        plant(outside, k * 1.38, -1);
-        ball(outside, k * 1.14, 3, -0.51, 0.29, 0.51, 0.29, gold);
-      }
-      pack(outside);
     }
+    for (const k of [-1, 1]) {
+      if (windowBox) {
+        trim(
+          outside,
+          k * 2.39,
+          0.7,
+          -0.74,
+          1.58,
+          0.32,
+          0.46,
+          palette[windowBox],
+        );
+        blossoms(outside, k * 2.39, 0.84, -0.77);
+      }
+      if (flowers) {
+        const planter = node(outside, k * 1.38, 0, -1);
+        planter.scaling.setAll(0.74 + flowers * 0.12);
+        plant(planter, 0, 0);
+        pot(planter, 0, 0.22, 0, 0.56, 0.32, palette[flowers], 0.76);
+      }
+      if (door) {
+        trim(outside, k * 1.08, 1.61, -0.46, 0.095, 3.12, 0.1, palette[door]);
+        ball(outside, k * 1.08, 3, -0.51, 0.29, 0.51, 0.29, gold);
+      }
+    }
+    pack(outside);
   };
 }

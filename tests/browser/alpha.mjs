@@ -106,6 +106,9 @@ try {
   await click("sample31");
   await shot("shopfront");
   await click("applyFinish");
+  await click("sample63");
+  await shot("mixed");
+  await click("applyFinish");
   await click("section0");
   await click("buy30");
   await click("place");
@@ -114,7 +117,10 @@ try {
   await shot("custom");
   await page.reload();
   await click("continue");
-  assert.deepEqual((await state()).design.active, [0, 0, 1, 1]);
+  assert.deepEqual(
+    (await state()).design.active.slice(0, 7),
+    [0, 0, 1, 1, 0, 0, 3],
+  );
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

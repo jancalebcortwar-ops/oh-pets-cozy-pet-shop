@@ -261,3 +261,19 @@ test("Thirty days of starter stock at Auto prices fund the next order without re
   assert.equal(g.xp, 1710);
   assert.equal(level(g), 6);
 });
+import { frontage, designCost } from "../src/design.ts";
+test("Legacy theme ownership covers parts and one override survives reload", () => {
+  const g = fresh("Peach");
+  assert.ok(applyDesign(g, 31, 1));
+  g.design.active.length = g.design.previous.length = 4;
+  const h = upgrade8(g);
+  assert.equal(designCost(h, 42), 0);
+  const balance = h.cash;
+  assert.ok(applyDesign(h, 42, 1));
+  assert.ok(applyDesign(h, 63, 1));
+  assert.equal(h.cash, balance - 10000);
+  assert.deepEqual(frontage(upgrade8(h).design.active), [1, 1, 2, 1, 1, 1, 1]);
+  assert.equal(appeal(h), 5);
+  assert.ok(applyDesign(h, 60, 1));
+  assert.deepEqual(frontage(h.design.active), Array(7).fill(1));
+});

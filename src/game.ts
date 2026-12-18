@@ -1,4 +1,4 @@
-import { designs, accents } from "./design.ts";
+import { designs, accents, options } from "./design.ts";
 import { newMarket, adjust, band } from "./pricing.ts";
 import type { Visit, Review, Summary } from "./demand";
 // All prices and rewards are integer centavos.
@@ -472,6 +472,14 @@ export function upgrade8(old: Game | null) {
   if (!old || !Array.isArray(old.fixtures)) return null;
   old = structuredClone(old);
   old.design ??= designs();
+  for (const row of [old.design.active, old.design.previous]) {
+    if (!Array.isArray(row)) return null;
+    for (const [k, choices] of options.entries()) {
+      row[k] ??= 0;
+      if (!Number.isInteger(row[k]) || !choices[row[k]]) return null;
+    }
+  }
+  if (!Array.isArray(old.design.owned)) return null;
   old.stored ??= [];
   if (!Array.isArray(old.stored)) return null;
   const ids = new Set<string>();

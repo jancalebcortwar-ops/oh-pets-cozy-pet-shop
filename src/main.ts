@@ -245,6 +245,7 @@ const room = shop(),
 import {
   appeal,
   ornamentArt,
+  designCost,
   accents,
   groups,
   sections,
@@ -1152,7 +1153,7 @@ function draw() {
   if (sample >= 0) {
     const k = Math.floor(sample / 10),
       a = options[k][sample % 10],
-      cost = g.design.owned.includes(sample) ? 0 : a.price;
+      cost = designCost(g, sample);
     s =
       "<footer>" +
       B("discardFinish", "Cancel", "light") +
@@ -1417,9 +1418,12 @@ function decorMenu() {
     ["Decorations", "Shopfront", "Walls & floors", "Seasonal"]
       .map((a, i) => B("section" + i, a, i === section ? "" : "light"))
       .join("");
+  if (section === 1)
+    s +=
+      "<p>Each theme includes all seven parts. Choose Follow theme for matching pieces or mix individual designs below.</p>";
   if (section === 1 || section === 2) {
     options.forEach((row, k) => {
-      if ((k === 3) !== (section === 1)) return;
+      if (k >= 3 !== (section === 1)) return;
       s +=
         "<h3>" +
         sections[k] +
@@ -1431,7 +1435,11 @@ function decorMenu() {
             return B(
               "sample" + id,
               '<div class="sample" style="background:' +
-                swatches[k][i] +
+                (k > 3
+                  ? i
+                    ? swatches[3][i - 1]
+                    : swatches[3][g.design.active[3]]
+                  : swatches[k][i]) +
                 '"></div>' +
                 a.name +
                 "<small>" +
@@ -1439,7 +1447,7 @@ function decorMenu() {
                   ? "Level " + a.level
                   : g.design.active[k] === i
                     ? "Applied"
-                    : g.design.owned.includes(id) || !a.price
+                    : !designCost(g, id)
                       ? "Owned"
                       : money(a.price)) +
                 "</small>",

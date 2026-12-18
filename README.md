@@ -106,7 +106,7 @@ The shop has two floors. A single till supports three concurrent shoppers when i
 
 - **Prices** changes an unlocked product in steps of 10% of market. Auto follows the daily market at +10%. Items already in baskets retain their quoted prices.
 - Tap a shelf to restock or upgrade it. The four upgrades cost ₱250, ₱500, ₱1,000 and ₱2,000. Larger starter models keep their original capacity. Store an empty display for free and retrieve it from Edit. Undo reverses the last move in the current edit session.
-- **Edit → Decor** includes seasonal ornaments, floor and wall finishes, and three storefront sets. Preview a finish for free and use Buy & apply to keep it. Each duplicate contributes half the previous appeal, up to a total bonus of 30%. The companion bonus applies independently.
+- **Edit → Decor** includes seasonal ornaments, floor and wall finishes, and three storefront sets with individually selectable parts. Preview a finish for free and use Buy & apply to keep it. Buy a whole storefront for ₱500 or one part for ₱100. Follow theme restores matching parts. Each duplicate contributes half the previous appeal, up to a total bonus of 30%. The companion bonus applies independently.
 - **Settings** controls brightness, master, music and effects levels. A tap activates audio on mobile.
 - With a production build and Chromium installed, run `node tests/browser/alpha.mjs` for the landscape checkout and customization walkthrough.
 - Low and Medium can lower the 3D canvas resolution during sustained slow rendering. The HTML controls stay at native resolution. High opts out of this adjustment.
