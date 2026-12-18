@@ -38,13 +38,45 @@
         transition: opacity 0.4s;
         overflow: hidden;
       }
-#boot img{height:min(50vh,55vw);border-radius:23%;margin-bottom:3vh;filter:drop-shadow(0 1vh 1vh #31604d40);animation:drift 2.8s ease-in-out infinite alternate}
-#boot svg{width:12vh;position:absolute;left:16%;top:28%;opacity:.17;animation:drift 3s ease-in-out infinite alternate}
-#boot svg+svg{left:auto;right:15%;top:53%;animation-delay:-1.4s}
-@keyframes drift{to{transform:translateY(-2vh) rotate(3deg)}}
-#boot.busy #progress{width:34%!important;animation:sweep 1s infinite alternate}
-@keyframes sweep{to{transform:translateX(190%)}}
-#tip{margin-top:2vh;font-size:2.8vh}
+      #boot img {
+        height: min(50vh, 55vw);
+        border-radius: 23%;
+        margin-bottom: 3vh;
+        filter: drop-shadow(0 1vh 1vh #31604d40);
+        animation: drift 2.8s ease-in-out infinite alternate;
+      }
+      #boot svg {
+        width: 12vh;
+        position: absolute;
+        left: 16%;
+        top: 28%;
+        opacity: 0.17;
+        animation: drift 3s ease-in-out infinite alternate;
+      }
+      #boot svg + svg {
+        left: auto;
+        right: 15%;
+        top: 53%;
+        animation-delay: -1.4s;
+      }
+      @keyframes drift {
+        to {
+          transform: translateY(-2vh) rotate(3deg);
+        }
+      }
+      #boot.busy #progress {
+        width: 34% !important;
+        animation: sweep 1s infinite alternate;
+      }
+      @keyframes sweep {
+        to {
+          transform: translateX(190%);
+        }
+      }
+      #tip {
+        margin-top: 2vh;
+        font-size: 2.8vh;
+      }
       #boot small {
         position: absolute;
         bottom: 4%;
@@ -106,19 +138,44 @@
       }
     </style>
     <div id="boot">
-<img id="official" src="/ohpets-icon.png" alt="Oh! Pets · Cozy Pet Shop" fetchpriority="high">
-<svg viewBox="0 0 50 50" fill="currentColor"><ellipse cx="25" cy="34" rx="15" ry="11"/><circle cx="7" cy="20" r="6"/><circle cx="18" cy="10" r="6"/><circle cx="32" cy="10" r="6"/><circle cx="43" cy="20" r="6"/></svg><svg viewBox="0 0 50 50" fill="currentColor"><ellipse cx="25" cy="34" rx="15" ry="11"/><circle cx="7" cy="20" r="6"/><circle cx="18" cy="10" r="6"/><circle cx="32" cy="10" r="6"/><circle cx="43" cy="20" r="6"/></svg>      <div>A little shop, a lot of happiness.</div>
+      <img
+        id="official"
+        src="/ohpets-icon.png"
+        alt="Oh! Pets · Cozy Pet Shop"
+        fetchpriority="high"
+      />
+      <svg viewBox="0 0 50 50" fill="currentColor">
+        <ellipse cx="25" cy="34" rx="15" ry="11" />
+        <circle cx="7" cy="20" r="6" />
+        <circle cx="18" cy="10" r="6" />
+        <circle cx="32" cy="10" r="6" />
+        <circle cx="43" cy="20" r="6" /></svg
+      ><svg viewBox="0 0 50 50" fill="currentColor">
+        <ellipse cx="25" cy="34" rx="15" ry="11" />
+        <circle cx="7" cy="20" r="6" />
+        <circle cx="18" cy="10" r="6" />
+        <circle cx="32" cy="10" r="6" />
+        <circle cx="43" cy="20" r="6" />
+      </svg>
+      <div>A little shop, a lot of happiness.</div>
       <div id="meter"><div id="progress"></div></div>
       <div id="stage" role="status">Preparing your pet shop… 0%</div>
-      <div id="tip"></div><button id="retry" hidden onclick="location.reload()">Retry</button
+      <div id="tip"></div>
+      <button id="retry" hidden onclick="location.reload()">Retry</button
       ><small>v0.8</small>
     </div>
     <script>
-document.getElementById("tip").textContent=["Hold a shelf row to unpack one item at a time.","Check tomorrow’s demand before ordering.","Save a box of dry food for your pup.","Try a new finish before buying."][Math.floor(Math.random()*4)]
- try {
+      document.getElementById("tip").textContent = [
+        "Hold a shelf row to unpack one item at a time.",
+        "Check tomorrow’s demand before ordering.",
+        "Save a box of dry food for your pup.",
+        "Try a new finish before buying.",
+      ][Math.floor(Math.random() * 4)];
+      try {
         if (
           JSON.parse(
-            localStorage.getItem("ohpets.options8")??localStorage.getItem("ohpets.options7") ??
+            localStorage.getItem("ohpets.options8") ??
+              localStorage.getItem("ohpets.options7") ??
               localStorage.getItem("ohpets.options"),
           )?.reducedEffects === "On"
         )

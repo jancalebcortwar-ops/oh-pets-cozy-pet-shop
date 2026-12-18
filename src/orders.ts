@@ -105,7 +105,8 @@ export function packItem(g: Game, index: number) {
 export function cancel(g: Game) {
   if (!g.phone || g.phone.sealed) return false;
   for (const item of g.phone.items)
-    if (item.state !== "wanted") storeBox(g, { sku: item.sku, n: 1,credits:0 });
+    if (item.state !== "wanted")
+      storeBox(g, { sku: item.sku, n: 1, credits: 0 });
   g.phone = null;
   return true;
 }

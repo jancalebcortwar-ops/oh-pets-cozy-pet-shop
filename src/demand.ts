@@ -1,4 +1,5 @@
-import {band} from "./pricing.ts";import { licensed } from "./game.ts";
+import { band } from "./pricing.ts";
+import { licensed } from "./game.ts";
 import { happy } from "./daily.ts";
 import {
   basketSize,
@@ -62,7 +63,9 @@ export function enter(g: Game, who: number) {
     .flatMap((f) => f.bins)
     .filter((b) => b.sku >= 0)
     .map((b) => b.sku);
-  const common=shelves.length?random([...shelves,...shelves.filter(i=>band(g,i)===0)]):favorite;
+  const common = shelves.length
+    ? random([...shelves, ...shelves.filter((i) => band(g, i) === 0)])
+    : favorite;
   const primary =
     shelves.includes(favorite) || Math.random() < 0.18 ? favorite : common;
   const amount = basketSize(g);
@@ -73,7 +76,9 @@ export function enter(g: Game, who: number) {
     list.push({
       sku,
       n,
-      limit: Math.round((g.market[sku] * Math.min(139,Math.max(110,percent))) / 100),
+      limit: Math.round(
+        (g.market[sku] * Math.min(139, Math.max(110, percent))) / 100,
+      ),
       alternatives:
         who === 4
           ? []
@@ -166,7 +171,8 @@ export function inspect(g: Game, v: Visit, f: Fixture) {
       for (const b of f.bins) {
         if (
           !b.n ||
-          band(g,b.sku)===3||g.prices[b.sku] > w.limit ||
+          band(g, b.sku) === 3 ||
+          g.prices[b.sku] > w.limit ||
           (exact ? b.sku !== w.sku : !w.alternatives.includes(b.sku))
         )
           continue;

@@ -103,7 +103,7 @@ test("licensed displays are separate purchases and reject other collections", ()
     const g = fresh("Beans");
     g.cash = 5000000;
     if (id) {
-      g.xp = threshold(a.level)-1;
+      g.xp = threshold(a.level) - 1;
       assert.equal(license(g, id), false);
       g.xp++;
       assert.equal(licensed(g, a.ids[0]), false);

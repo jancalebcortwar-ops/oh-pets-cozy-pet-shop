@@ -1,5 +1,6 @@
-import {designs,accents} from "./design.ts"
-import {newMarket,adjust,band} from "./pricing.ts";import type { Visit, Review, Summary } from "./demand";
+import { designs, accents } from "./design.ts";
+import { newMarket, adjust, band } from "./pricing.ts";
+import type { Visit, Review, Summary } from "./demand";
 // All prices and rewards are integer centavos.
 const colors = [
   "#ff9554",
@@ -84,9 +85,15 @@ Water dish|45|Pet|0`
   .map((s) => {
     const [name, p, kind, c, l] = s.split("|");
     return { name, price: +p * 100, kind, cap: +c, level: +l || 1 };
-  }).concat(accents);
+  })
+  .concat(accents);
 export type Point = { x: number; z: number };
-export type Bin = { sku: number; n: number; credits?:number; basement?: boolean };
+export type Bin = {
+  sku: number;
+  n: number;
+  credits?: number;
+  basement?: boolean;
+};
 export type Delivery = {
   remaining: number;
   skus: number[];
@@ -134,7 +141,7 @@ export function deliveryStep(
   d.travel += Math.min(0.15, dt);
   if (before < time && d.travel >= time) {
     const sku = d.skus[d.done++];
-    storeBox(g, { sku, credits:goods[sku].size,n: goods[sku].size }, d.lower);
+    storeBox(g, { sku, credits: goods[sku].size, n: goods[sku].size }, d.lower);
     notice(
       "Delivered " + d.done + " / " + d.skus.length + " · " + goods[sku].name,
     );
@@ -151,7 +158,8 @@ export function deliveryStep(
   return changed;
 }
 export const fixture = (type: number, x: number, z: number, r = 0) => ({
-  id:Math.random().toString(36).slice(2),tier:1,
+  id: Math.random().toString(36).slice(2),
+  tier: 1,
   type,
   legacy: false,
   free: false,
@@ -209,15 +217,24 @@ export function valid(fs: Fixture[], wing = 0) {
     occupied.has("-3,2")
   )
     return false;
-  // Preserve a reachable work position behind or beside the register.
-  for (const f of fs.filter((f) => kind(f) === "Till"))
+  // A counter at the edge uses the perimeter strip behind the last tile.
+  const queue = new Set<string>();
+  for (const f of fs.filter((f) => kind(f) === "Till")) {
+    const rear = front(f, (f.r + 2) % 4);
     if (
-      ![2, 1, 3].some((turn) =>
-        path(fs, entry, front(f, (f.r + turn) % 4), wing),
-      )
+      queue.has(key(rear)) ||
+      key(rear) === key(entry) ||
+      key(rear) === "-3,2"
     )
       return false;
-  const queue = new Set<string>();
+    if (inside(rear, wing)) {
+      if (!path(fs, entry, rear, wing)) return false;
+    } else if (
+      ![1, 3].some((turn) => path(fs, entry, front(f, (f.r + turn) % 4), wing))
+    )
+      return false;
+    queue.add(key(rear));
+  }
   for (const f of fs.filter((f) => kind(f) === "Till"))
     for (const n of [1, 2]) {
       const p = front(f, f.r, n);
@@ -329,12 +346,16 @@ export function legacyShop(name: string) {
     minutes: 480,
     phase: "Morning" as "Morning" | "Open" | "Closing" | "Report",
     camera: { x: 0, y: 0, z: 1 },
-    design:designs(),stored:[] as Fixture[],fixtures: [] as Fixture[],
+    design: designs(),
+    stored: [] as Fixture[],
+    fixtures: [] as Fixture[],
     boxes: [] as Bin[],
     pending: [] as Delivery[],
     racks: 2,
     lowerCamera: { x: 0, y: 0, z: 1 },
-    market:goods.map(a=>a.price),auto:goods.map(()=>false),prices: goods.map((a) => a.price),
+    market: goods.map((a) => a.price),
+    auto: goods.map(() => false),
+    prices: goods.map((a) => a.price),
     log: ledger(),
     recent: [] as number[],
     lamps: [true, true],
@@ -360,7 +381,9 @@ export type Game = ReturnType<typeof legacyShop>;
 export function fresh(name: string): Game {
   const g = legacyShop(name);
   g.log.opening = g.cash = 100000;
-  goods.forEach((_,i)=>adjust(g,i,0,0));g.revision=8;g.heritage = false;
+  goods.forEach((_, i) => adjust(g, i, 0, 0));
+  g.revision = 8;
+  g.heritage = false;
   g.licenses = [0];
   g.fixtures.push({ ...fixture(12, 2, -1, 2), free: true });
   return g;
@@ -422,52 +445,106 @@ export function totals(l: Game["log"]) {
   };
 }
 
-const needs=[100,150,225,325,450,600,800,1050,1350,1700]
-export function required(l:number){return needs[l-1]??1700+400*(l-10)}
-export function threshold(l:number){const n=Math.max(0,l-11);return sum(needs.slice(0,l-1))+n*1700+200*n*(n+1)}
-export function level(g:Game){if(g.revision<8)return 1+Math.floor(g.xp/100)
-let low=1,high=2
-while(threshold(high)<=g.xp&&high<1e7){low=high;high*=2}
-while(high-low>1){const m=Math.floor((high+low)/2);if(threshold(m)<=g.xp)low=m;else high=m}
-return low}
-export function upgrade8(old:Game|null){
- if(!old)return null
- old=structuredClone(old);old.design??=designs();old.stored??=[];for(const f of old.fixtures??[]){f.id??=fixture(f.type,0,0).id;f.tier??=1}
- if(old.revision===8)return old
- const g=upgrade7(structuredClone(old))
- if(!g)return null
- const l=level(g)
- g.xp=threshold(l)+Math.floor(g.xp%100*required(l)/100);g.revision=8
- return g
+const needs = [100, 150, 225, 325, 450, 600, 800, 1050, 1350, 1700];
+export function required(l: number) {
+  return needs[l - 1] ?? 1700 + 400 * (l - 10);
+}
+export function threshold(l: number) {
+  const n = Math.max(0, l - 11);
+  return sum(needs.slice(0, l - 1)) + n * 1700 + 200 * n * (n + 1);
+}
+export function level(g: Game) {
+  if (g.revision < 8) return 1 + Math.floor(g.xp / 100);
+  let low = 1,
+    high = 2;
+  while (threshold(high) <= g.xp && high < 1e7) {
+    low = high;
+    high *= 2;
+  }
+  while (high - low > 1) {
+    const m = Math.floor((high + low) / 2);
+    if (threshold(m) <= g.xp) low = m;
+    else high = m;
+  }
+  return low;
+}
+export function upgrade8(old: Game | null) {
+  if (!old || !Array.isArray(old.fixtures)) return null;
+  old = structuredClone(old);
+  old.design ??= designs();
+  old.stored ??= [];
+  if (!Array.isArray(old.stored)) return null;
+  const ids = new Set<string>();
+  for (const f of [...old.fixtures, ...old.stored]) {
+    if (!f || !catalog[f.type] || !Array.isArray(f.bins)) return null;
+    f.id ??= fixture(f.type, 0, 0).id;
+    f.tier ??= 1;
+    if (
+      !Number.isInteger(f.tier) ||
+      f.tier < 1 ||
+      f.tier > tiers.length ||
+      ids.has(f.id)
+    )
+      return null;
+    ids.add(f.id);
+  }
+  if (
+    old.revision === 8 &&
+    (!Array.isArray(old.market) ||
+      !Array.isArray(old.auto) ||
+      old.market.length !== goods.length ||
+      old.auto.length !== goods.length ||
+      old.market.some((n) => !Number.isSafeInteger(n) || n <= 0))
+  )
+    return null;
+  if (old.revision === 8) return old;
+  const g = upgrade7(old);
+  if (!g) return null;
+  const l = level(g);
+  g.xp = threshold(l) + Math.floor(((g.xp % 100) * required(l)) / 100);
+  g.revision = 8;
+  return g;
 }
 export function earn(g: Game, n: number) {
   g.xp += n;
   g.log.xp += n;
 }
 export function place(g: Game, f: Fixture, index = -1) {
-  const owned=g.stored.findIndex(s=>s.id===f.id), a = catalog[f.type],
+  const owned = g.stored.findIndex((s) => s.id === f.id),
+    a = catalog[f.type],
     fs = g.fixtures.slice();
   if (
-    g.phase==="Report" || (g.phase!=="Morning" && ["Till","Pack","Groom","Pet"].includes(kind(f))) ||
-    (index < 0 && owned<0 && (a.price > g.cash || !canBuy(g, f.type)))
+    g.phase === "Report" ||
+    (g.phase !== "Morning" &&
+      ["Till", "Pack", "Groom", "Pet"].includes(kind(f))) ||
+    (index < 0 && owned < 0 && (a.price > g.cash || !canBuy(g, f.type)))
   )
     return false;
-  if (g.phone?.sealed) return false;
+  if (g.phone?.sealed && kind(f) === "Pack") return false;
   if ((f.x === -3 && f.z === 2) || g.dirt.some((d) => key(d) === key(f)))
     return false;
-  if (index < 0) fs.push(f);
-  else {
+  if (index < 0) {
+    if (fs.some((s) => s.id === f.id)) return false;
+    if (owned >= 0) {
+      const stored = g.stored[owned];
+      if (stored.type !== f.type) return false;
+      fs.push({ ...stored, x: f.x, z: f.z, r: f.r });
+    } else fs.push(f);
+  } else {
     if (fs[index]?.type !== f.type) return false;
     fs[index] = {
       ...f,
-      tier:fs[index].tier,id:fs[index].id,legacy: fs[index].legacy,
+      tier: fs[index].tier,
+      id: fs[index].id,
+      legacy: fs[index].legacy,
       free: fs[index].free,
       bins: fs[index].bins,
     };
   }
   if (!valid(fs, g.wing)) return false;
   g.fixtures = fs;
-  if(index<0&&owned>=0)g.stored.splice(owned,1);else if (index < 0) {
+  if (index < 0 && owned >= 0) g.stored.splice(owned, 1);
+  else if (index < 0) {
     g.cash -= a.price;
     g.log.furniture += a.price;
   }
@@ -482,7 +559,7 @@ export function sell(g: Game, i: number) {
   )
     return;
   const [f] = g.fixtures.splice(i, 1);
-  for (const b of f.bins) if (b.n) storeBox(g, {...b,credits:0});
+  for (const b of f.bins) if (b.n) storeBox(g, { ...b, credits: 0 });
   g.log.resale += catalog[f.type].price * 0.75;
   g.cash += catalog[f.type].price * 0.75;
 }
@@ -531,25 +608,31 @@ export function transfer(
     if (!b.n) return false;
     let dest = g.boxes.find((d) => d.sku === b.sku && d.n < goods[b.sku].size);
     if (!dest) {
-      dest = { sku:b.sku,n:0,credits:0 };
+      dest = { sku: b.sku, n: 0, credits: 0 };
       storeBox(g, dest);
     }
-    dest.credits??=dest.n;dest.n++;
+    dest.credits ??= dest.n;
+    dest.n++;
     b.n--;
   } else {
     if (
       !a?.n ||
       !fits(f, a.sku) ||
-      b.n >= rowCapacity(f,row) ||
+      b.n >= rowCapacity(f, row) ||
       (b.n && b.sku !== a.sku)
     )
       return false;
     b.sku = a.sku;
     if (sells(f) && !g.offered.includes(a.sku)) g.offered.push(a.sku);
     b.n++;
-    a.credits??=a.n;a.n--;
+    a.credits ??= a.n;
+    a.n--;
     if (!a.n) g.boxes.splice(index, 1);
-    if(a.credits&&a.credits>a.n){a.credits--;g.log.stocked++;earn(g,2)}
+    if (a.credits && a.credits > a.n) {
+      a.credits--;
+      g.log.stocked++;
+      earn(g, 2);
+    }
   }
   return true;
 }
@@ -592,7 +675,11 @@ export function migrate(old: {
 }
 export function tomorrow(g: Game) {
   if (g.phase !== "Report") return;
-  g.day++;newMarket(g,goods.map(a=>a.price));
+  g.day++;
+  newMarket(
+    g,
+    goods.map((a) => a.price),
+  );
   g.phase = "Morning";
   g.lifetime.served += g.log.served;
   g.lifetime.sold += sum(g.log.sold);
@@ -693,8 +780,7 @@ export function pay(
     r < 0.08 + g.rating * 0.02 + Math.min(0.1, g.friends[q.who] * 0.02)
       ? Math.round(q.total * 0.05)
       : 0;
-  const xp =
-    5;
+  const xp = 5;
   g.queue.splice(g.queue.indexOf(q), 1);
   l.sales += q.total;
   l.bonus += bonus;
@@ -727,7 +813,8 @@ export function closeDay(g: Game) {
   g.log.repaid = Math.min(g.debt, Math.max(0, g.cash - 69000));
   g.debt -= g.log.repaid;
   g.cash -= g.log.repaid;
-  if(g.log.served||g.log.orders||g.log.services)earn(g,15);g.phase = "Report";
+  if (g.log.served || g.log.orders || g.log.services) earn(g, 15);
+  g.phase = "Report";
 }
 export function basketSize(g: Game) {
   const lv = level(g);
@@ -762,7 +849,8 @@ export function pick(
     .sort((a, b) => Number(b.sku === who) - Number(a.sku === who));
   for (const b of bins) {
     if (!b.n) continue;
-    if(band(g,b.sku)===3||band(g,b.sku)===2&&Math.random()>.3)continue;
+    if (band(g, b.sku) === 3 || (band(g, b.sku) === 2 && Math.random() > 0.3))
+      continue;
     while (b.n && list.length < count) {
       list.push(b.sku);
       b.n--;
@@ -836,7 +924,7 @@ export function permitFor(type: number) {
       : collections.findIndex((c) => c.shelf === type);
 }
 export function canBuy(g: Game, type: number) {
-  if (type >= 26&&type<=28) return !!g.dog;
+  if (type >= 26 && type <= 28) return !!g.dog;
   const id = permitFor(type);
   if ([0, 1, 2].includes(type) && !g.heritage) return false;
   if (type === 5) return g.licenses.includes(2) || g.licenses.includes(4);
@@ -906,31 +994,67 @@ export function rotateStation(g: Game, w: Worker) {
   w.zone = next + 1;
 }
 
-export const tiers=[ [6,1,0],[12,3,25000],[20,7,50000],[30,12,100000],[40,18,200000] ]
-export function capacity(f:Fixture,t=f.tier??1){
-return f.bins.length?Math.max(tiers[t-1][0],catalog[f.type].cap*3+(t-1)*3):0
+export const tiers = [
+  [6, 1, 0],
+  [12, 3, 25000],
+  [20, 7, 50000],
+  [30, 12, 100000],
+  [40, 18, 200000],
+];
+export function capacity(f: Fixture, t = f.tier ?? 1) {
+  return f.bins.length
+    ? Math.max(tiers[t - 1][0], catalog[f.type].cap * 3 + (t - 1) * 3)
+    : 0;
 }
-export const rowCapacity=(f:Fixture,i:number)=>Math.floor((capacity(f)+2-i)/3)
-export function improve(g:Game,f:Fixture){
-const next=tiers[f.tier]
-if(!next||!f.bins.length||!g.fixtures.includes(f)||level(g)<next[1]||g.cash<next[2])return false
-g.cash-=next[2];g.log.furniture+=next[2];f.tier++
-return true
+export const rowCapacity = (f: Fixture, i: number) =>
+  Math.floor((capacity(f) + 2 - i) / 3);
+export function improve(g: Game, f: Fixture) {
+  const next = tiers[f.tier];
+  if (
+    !next ||
+    !f.bins.length ||
+    !g.fixtures.includes(f) ||
+    level(g) < next[1] ||
+    g.cash < next[2]
+  )
+    return false;
+  g.cash -= next[2];
+  g.log.furniture += next[2];
+  f.tier++;
+  return true;
 }
-export function checkoutAnchor(f:Fixture){
-const p=front(f,(f.r+2)%4)
-return {x:f.x*1.59+(p.x-f.x)*1.04,z:f.z*1.46+(p.z-f.z)*1.04}
+export function checkoutAnchor(f: Fixture) {
+  const p = front(f, (f.r + 2) % 4);
+  return {
+    x: f.x * 1.59 + (p.x - f.x) * 1.04,
+    z: f.z * 1.46 + (p.z - f.z) * 1.04,
+  };
 }
-export function thirdSlot(g:Game,p?:Point){
- const ds=counters(g)
- if(ds.length!==1)return false
- const slot=front(ds[0],ds[0].r,3)
- return (!p||key(p)===key(slot))&&inside(slot,g.wing)&&key(slot)!==key(entry)&&key(slot)!=="-3,2"&&!g.fixtures.some(f=>key(slot)===key(f)||key(slot)===key(front(f,f.r)))
+export function thirdSlot(g: Game, p?: Point) {
+  const ds = counters(g);
+  if (ds.length !== 1) return false;
+  const slot = front(ds[0], ds[0].r, 3);
+  return (
+    (!p || key(p) === key(slot)) &&
+    inside(slot, g.wing) &&
+    key(slot) !== key(entry) &&
+    key(slot) !== "-3,2" &&
+    !g.fixtures.some(
+      (f) => key(slot) === key(f) || key(slot) === key(front(f, f.r)),
+    )
+  );
 }
-export function stow(g:Game,i:number){
-const f=g.fixtures[i]
-if(!f||(!f.bins.length&&kind(f)!=="Decor")||f.bins.some(b=>b.n))return false
-g.stored.push(...g.fixtures.splice(i,1))
-for(const v of g.trips)v.seen=v.seen.filter(n=>n!==i).map(n=>n>i?n-1:n)
-return true
+export function stow(g: Game, i: number) {
+  const f = g.fixtures[i];
+  if (
+    !f ||
+    g.phase === "Report" ||
+    (!f.bins.length && kind(f) !== "Decor") ||
+    f.bins.some((b) => b.n)
+  )
+    return false;
+  g.stored.push(...g.fixtures.splice(i, 1));
+  for (const v of g.trips)
+    v.seen = v.seen.filter((n) => n !== i).map((n) => (n > i ? n - 1 : n));
+  return true;
 }

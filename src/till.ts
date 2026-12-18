@@ -184,7 +184,8 @@ export function checkout() {
       q = next;
       if (q) {
         actors[q.who].root.setEnabled(true);
-        actors[q.who].root.scaling.setAll(1.08);actors[q.who].root.position.set(0, 0, 1);
+        actors[q.who].root.scaling.setAll(1.08);
+        actors[q.who].root.position.set(0, 0, 1);
         actors[q.who].root.rotation.y = 0;
         depart = -1;
         hand = 0;
@@ -234,12 +235,19 @@ export function checkout() {
         actors[id].root.setEnabled(true);
       }
     },
-    tick(dt: number, t: number,waiting:number[]) {
-actors.forEach((a,id)=>{if(id===q?.who||id===depart)return
-const j=waiting.indexOf(id)
-a.root.setEnabled(j>=0)
-if(j>=0){a.root.scaling.setAll(j===0?1.26:1.15);a.root.position.set(1.48+j*1.35,0,1.68+j*.58);a.root.rotation.y=.32;a.walk(t+id,false);a.reach(.18)}
-})
+    tick(dt: number, t: number, waiting: number[]) {
+      actors.forEach((a, id) => {
+        if (id === q?.who || id === depart) return;
+        const j = waiting.indexOf(id);
+        a.root.setEnabled(j >= 0);
+        if (j >= 0) {
+          a.root.scaling.setAll(j === 0 ? 1.26 : 1.15);
+          a.root.position.set(1.48 + j * 1.35, 0, 1.68 + j * 0.58);
+          a.root.rotation.y = 0.32;
+          a.walk(t + id, false);
+          a.reach(0.18);
+        }
+      });
       drawer.tick(q, dt);
       updateMonitor(q);
       if (q && slots.size && Math.floor(t * 2) !== Math.floor((t - dt) * 2))

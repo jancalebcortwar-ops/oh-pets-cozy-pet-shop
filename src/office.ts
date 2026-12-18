@@ -1,4 +1,4 @@
-import {rowCapacity,checkoutAnchor} from "./game"
+import { rowCapacity, checkoutAnchor } from "./game";
 import { stations } from "./game";
 import { counters, laneQueue } from "./game";
 import { wipe, styles, type Patch } from "./daily";
@@ -296,7 +296,7 @@ export function staffTick(
     const a = team.get(w)!,
       actor = a.actor,
       root = actor.root;
-root.setEnabled(!handoff);
+    root.setEnabled(!handoff);
     const pace =
       0.55 +
       w.speed * 0.09 +
@@ -404,8 +404,8 @@ root.setEnabled(!handoff);
                     targetShelf(f) &&
                     fits(f, b.sku) &&
                     f.bins.some(
-                      (c,i) =>
-                        !c.n || (c.sku === b.sku && c.n < rowCapacity(f,i)),
+                      (c, i) =>
+                        !c.n || (c.sku === b.sku && c.n < rowCapacity(f, i)),
                     ),
                 ),
             );
@@ -421,7 +421,7 @@ root.setEnabled(!handoff);
             targetShelf(f) &&
             fits(f, b.sku) &&
             f.bins.some(
-              (c,i) => !c.n || (c.sku === b.sku && c.n < rowCapacity(f,i)),
+              (c, i) => !c.n || (c.sku === b.sku && c.n < rowCapacity(f, i)),
             ),
         );
         if (!f || !actor.routeTo(g, front(f, f.r))) {
@@ -513,10 +513,12 @@ root.setEnabled(!handoff);
         a.job = f;
         const x = point.x - f.x,
           z = point.z - f.z;
-        a.station = cashier?checkoutAnchor(f):{
-          x: f.x * 1.59 + x * 0.94 - z * 0.47,
-          z: f.z * 1.46 + z * 0.94 + x * 0.47,
-        };
+        a.station = cashier
+          ? checkoutAnchor(f)
+          : {
+              x: f.x * 1.59 + x * 0.94 - z * 0.47,
+              z: f.z * 1.46 + z * 0.94 + x * 0.47,
+            };
         break;
       }
       activity.set(w, "Walking to station");
@@ -612,4 +614,8 @@ export function finishingTasks(g: Game) {
     );
   });
 }
-export function workerBlocks(p:Fixture,f?:Fixture){return [...team.values()].some(a=>a.actor.uses(p)||!!f&&a.job===f&&kind(f)!=="Till")}
+export function workerBlocks(p: Fixture, f?: Fixture) {
+  return [...team.values()].some(
+    (a) => a.actor.uses(p) || (!!f && a.job === f && kind(f) !== "Till"),
+  );
+}

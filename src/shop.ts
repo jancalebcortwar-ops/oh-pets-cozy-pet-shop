@@ -1,5 +1,5 @@
-import {ornament} from "./ornament"
-import {rowCapacity} from "./game"
+import { ornament } from "./ornament";
+import { rowCapacity } from "./game";
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { sticker, trim, parquet, blossoms, print, mascot, pallet } from "./art";
@@ -301,8 +301,13 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
   for (const j of [-1, 1]) box(p, j * 1.16, 1.31, 0, 0.14, 2.62, 0.91, wood);
   for (let j = 0; j < 3; j++) {
     const n = node(p, 0, 0.18 + j * 0.78, 0, "row" + j),
-      b = f.bins[j],cap=rowCapacity(f,j);
-if(f.tier>1){box(n,0,.175,.12,2.14,.07,.58,gold);for(let k=1;k<f.tier;k++)box(n,-1.05+k*.09,0,-.56,.056,.114,.04,gold)}
+      b = f.bins[j],
+      cap = rowCapacity(f, j);
+    if (f.tier > 1) {
+      box(n, 0, 0.175, 0.12, 2.14, 0.07, 0.58, gold);
+      for (let k = 1; k < f.tier; k++)
+        box(n, -1.05 + k * 0.09, 0, -0.56, 0.056, 0.114, 0.04, gold);
+    }
     box(
       n,
       0,
@@ -334,7 +339,10 @@ if(f.tier>1){box(n,0,.175,.12,2.14,.07,.58,gold);for(let k=1;k<f.tier;k++)box(n,
     );
     if (b.n) {
       // Batch one unit by material, then share its geometry across the row.
-      const cols=Math.min(7,cap),scale=Math.min(1,5/cols),unit=node(n,-(cols-1)*1.04/cols,.08,-.25);unit.scaling.setAll(scale);
+      const cols = Math.min(7, cap),
+        scale = Math.min(1, 5 / cols),
+        unit = node(n, (-(cols - 1) * 1.04) / cols, 0.08, -0.25);
+      unit.scaling.setAll(scale);
       bag(unit, 0, 0, 0, b.sku);
       pack(unit);
       for (const mesh of unit.getChildMeshes()) {
@@ -342,7 +350,8 @@ if(f.tier>1){box(n,0,.175,.12,2.14,.07,.58,gold);for(let k=1;k<f.tier;k++)box(n,
         for (let k = 1; k < b.n; k++) {
           const copy = mesh.createInstance("stock");
           copy.parent = unit;
-          copy.position.x += (k%cols)*2.08/cols/scale; copy.position.z+=Math.floor(k/cols)*.37/scale;
+          copy.position.x += ((k % cols) * 2.08) / cols / scale;
+          copy.position.z += (Math.floor(k / cols) * 0.37) / scale;
         }
       }
     }
@@ -412,7 +421,8 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
       pot(n, 0, 0.09, -0.48, 0.44, 0.17, f.type === 27 ? pink : mint, 1.22);
       pot(n, 0, 0.18, -0.48, 0.35, 0.02, f.type === 27 ? wood : "#78cae6");
     }
-  } else if(f.type>=29)ornament(n,f.type-29);else if (f.type === 16) plant(n, 0, 0);
+  } else if (f.type >= 29) ornament(n, f.type - 29);
+  else if (f.type === 16) plant(n, 0, 0);
   else if (f.type === 17) {
     pot(n, 0, 0.016, 0, 1.48, 0.03, pink);
     pot(n, 0, 0.04, 0, 1.3, 0.02, milk);
@@ -459,26 +469,38 @@ export function storeView(p: N) {
     stock = node(null);
   let lid: N | undefined,
     elapsed = 0;
-  const live = new Map<number, { stamp: string; n: N }>();
+  const live = new Map<string, { stamp: string; n: N }>();
   let deliveries = node(floor),
     manifest = "";
   return {
     stock,
     rebuild(g: Game, skip = -1) {
       // Keep unaffected fixtures and their merged product geometry alive.
-      for (const [i, old] of live)
-        if (!g.fixtures[i] || i === skip) {
-          old.n.dispose();
-          live.delete(i);
-        }
+      const keep = new Set<string>();
       g.fixtures.forEach((f, i) => {
         if (i === skip) return;
-        const stamp = JSON.stringify([f, f.bins.map((b) => g.prices[b.sku])]);
-        const old = live.get(i);
-        if (old?.stamp === stamp) return;
+        keep.add(f.id);
+        const stamp = JSON.stringify([
+          f.type,
+          f.tier,
+          f.bins.map((b) => [b.sku, b.n, g.prices[b.sku]]),
+        ]);
+        const old = live.get(f.id);
+        if (old?.stamp === stamp) {
+          // Mesh picking uses the current index. The model follows its persistent ID.
+          old.n.name = "f" + i;
+          old.n.position.set(f.x * X, 0, f.z * Z);
+          old.n.rotation.y = (f.r * Math.PI) / 2;
+          return;
+        }
         old?.n.dispose();
-        live.set(i, { stamp, n: furniture(floor, f, g, "f" + i) });
+        live.set(f.id, { stamp, n: furniture(floor, f, g, "f" + i) });
       });
+      for (const [id, old] of live)
+        if (!keep.has(id)) {
+          old.n.dispose();
+          live.delete(id);
+        }
       const ground = g.boxes
         .map((b, i) => ({ b, i }))
         .filter((v) => !v.b.basement);

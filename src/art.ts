@@ -601,8 +601,14 @@ export function lighting(shop: N, lower: N) {
       (s, i) =>
         (s.rotation.x += ((lights[i] ? 0.36 : -0.36) - s.rotation.x) * k),
     );
-    sky.intensity += ((.39+.19*day+.40*glow)*(.7+settings.brightness*.006) - sky.intensity) * k;
-    sun.intensity += ((.11+.32*day+.23*glow)*(.7+settings.brightness*.006) - sun.intensity) * k;
+    sky.intensity +=
+      ((0.39 + 0.19 * day + 0.4 * glow) * (0.7 + settings.brightness * 0.006) -
+        sky.intensity) *
+      k;
+    sun.intensity +=
+      ((0.11 + 0.32 * day + 0.23 * glow) * (0.7 + settings.brightness * 0.006) -
+        sun.intensity) *
+      k;
     sun.diffuse.g += (0.7 + 0.18 * day - sun.diffuse.g) * k;
     sun.diffuse.b += (0.48 + 0.26 * day - sun.diffuse.b) * k;
     const c = scene.clearColor;

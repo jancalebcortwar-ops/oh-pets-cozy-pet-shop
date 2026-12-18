@@ -27,7 +27,10 @@ const click = async (id) => {
 };
 const shot = async (name) => {
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: "test-results/operations/" + name + ".jpg", quality: 90 });
+  await page.screenshot({
+    path: "test-results/operations/" + name + ".jpg",
+    quality: 90,
+  });
 };
 const state = () =>
   page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));

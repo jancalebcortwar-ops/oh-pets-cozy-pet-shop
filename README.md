@@ -100,7 +100,7 @@ Use Node.js 24 and npm. Run `npm ci` and `npm run dev`. For a phone on a trusted
 - `life.ts` and `office.ts` manage customer movement, staff, missions and orders.
 - `camera.ts`, `sound.ts` and `main.ts` handle gestures, audio, UI, save lifecycle and scene transitions.
 
-The current version has two floors, one store and two concurrent shoppers in the buying queue. Room expansion, adoption, seasonal content and multiple branches are future work.
+The shop has two floors. A single till supports three concurrent shoppers when its third queue tile is clear. Other layouts keep the two-shopper limit. Seasonal decor is optional.
 
 ## V0.8 playtest
 
@@ -109,3 +109,5 @@ The current version has two floors, one store and two concurrent shoppers in the
 - **Edit → Decor** includes seasonal ornaments, floor and wall finishes, and three storefront sets. Preview a finish for free and use Buy & apply to keep it. Each duplicate contributes half the previous appeal, up to a total bonus of 30%. The companion bonus applies independently.
 - **Settings** controls brightness, master, music and effects levels. A tap activates audio on mobile.
 - With a production build and Chromium installed, run `node tests/browser/alpha.mjs` for the landscape checkout and customization walkthrough.
+- Low and Medium can lower the 3D canvas resolution during sustained slow rendering. The HTML controls stay at native resolution. High opts out of this adjustment.
+- Run `node tests/browser/mixer.mjs` to check audio gains, gesture resume, V0.7 migration, saved preferences and live editing in landscape Chromium.

@@ -1,7 +1,8 @@
 import { counters, laneQueue } from "./game";
 import { track, happy } from "./daily";
 import { settings } from "./sound";
-import {band,reactions} from "./pricing";import { sound } from "./sound";
+import { band, reactions } from "./pricing";
+import { sound } from "./sound";
 import {
   node,
   person,
@@ -40,8 +41,8 @@ import {
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { scene, cam } from "./art";
 export { names };
-import {thirdSlot} from "./game"
-import {appeal} from "./design"
+import { thirdSlot } from "./game";
+import { appeal } from "./design";
 const shopperLimit = 2;
 const world = (p: Point) => new V(p.x * X, 0, p.z * Z);
 export function walker(n: N, id: number, outfit?: number[]) {
@@ -69,7 +70,9 @@ export function walker(n: N, id: number, outfit?: number[]) {
       route = [];
       root.position.copyFrom(world(tile));
     },
-    uses:(p:Point)=>[tile,...route].some(b=>b.x===p.x&&b.z===p.z),tile: () => tile,
+    uses: (p: Point) =>
+      [tile, ...route].some((b) => b.x === p.x && b.z === p.z),
+    tile: () => tile,
     busy: () => !!route.length,
     step(dt: number, t: number, speed = 2.6) {
       model.walk(t, !!route.length);
@@ -141,8 +144,14 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
           : "Nice selection!"
         : text;
   }
-  function browse(a: (typeof people)[number], g: Game, f: Fixture) {
-    a.shelf = f;
+  function browse(a: (typeof people)[number], g: Game, f?: Fixture) {
+    a.shelf = f ?? null;
+    if (!f) {
+      a.wait = 1.1;
+      a.phase = "reach";
+      a.routeTo(g, { x: entry.x, z: entry.z - 1 });
+      return;
+    }
     a.phase = "browse";
     a.routeTo(g, front(f, f.r));
   }
@@ -183,7 +192,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         a.eco.setEnabled(false);
         a.reset();
         const f = destination(g, v) ?? g.fixtures.find(sells);
-        if (f) browse(a, g, f);
+        browse(a, g, f);
       }
     }
     g.queue.forEach((q) => {
@@ -203,13 +212,12 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
   function tick(g: Game, dt: number, t: number) {
     const d = desk(g);
     if (!d) return false;
-    const displays = g.fixtures.filter((f) => sells(f));
+
     if (
       g.phase === "Open" &&
       (delay -= dt) <= 0 &&
-      displays.length &&
       people.filter((a) => a.phase !== "off" && a.phase !== "out").length <
-        (thirdSlot(g)?3:shopperLimit)
+        (thirdSlot(g) ? 3 : shopperLimit)
     ) {
       const a = people[g.visits % people.length];
       if (a.phase === "off") {
@@ -223,11 +231,11 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         a.q = null;
         a.reset();
         a.root.position.z = 5.55;
-        browse(a, g, destination(g, a.visit)!);
+        browse(a, g, destination(g, a.visit));
         changed();
         // Walk through the doorway before turning down an aisle.
         a.phase = "enter";
-        delay = (happy(g) ? 3.6 : 4)/(1+appeal(g)/100);
+        delay = (happy(g) ? 3.6 : 4) / (1 + appeal(g) / 100);
         say(
           g.friends[a.id]
             ? names[a.id] + " · Back for more!"
@@ -242,7 +250,8 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         a.root.rotation.y = entering ? 0 : Math.PI;
         a.model.walk(t, true);
         a.root.position.z += dt * (entering ? -2 : 2);
-        if (entering && a.root.position.z <= 2 * Z) a.phase = "browse";
+        if (entering && a.root.position.z <= 2 * Z)
+          a.phase = a.shelf ? "browse" : "reach";
         if (!entering && a.root.position.z > 5.6) {
           a.phase = "off";
           g.departures = g.departures.filter((d) => d.who !== a.id);
@@ -265,7 +274,16 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         const v = a.visit!;
         const items = inspect(g, v, a.shelf!);
         a.q = g.queue.find((q) => q.who === a.id) ?? null;
-        if(items.length)talk(a,reactions[band(g,items[0])],t);else if(v.list.some(w=>a.shelf!.bins.some(b=>b.n&&b.sku===w.sku&&g.prices[b.sku]>w.limit)))talk(a,"Too expensive!",t);if (items.length) {
+        if (items.length) talk(a, reactions[band(g, items[0])], t);
+        else if (
+          v.list.some((w) =>
+            a.shelf!.bins.some(
+              (b) => b.n && b.sku === w.sku && g.prices[b.sku] > w.limit,
+            ),
+          )
+        )
+          talk(a, "Too expensive!", t);
+        if (items.length) {
           a.product.dispose();
           a.product = node(a.basket);
           bag(a.product, 0, 0, 0, items[0]);
@@ -368,7 +386,23 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
     tick,
     depart,
     reset,
-    blocks:(p:Point,f?:Fixture)=>people.some(a=>a.phase!=="off"&&(a.uses(p)||(!!f&&a.shelf===f&&["choose","reach","browse"].includes(a.phase)))),
+    waiting: (lane: number) =>
+      people
+        .filter(
+          (a) =>
+            a.phase === "line" && a.q?.lane === lane && a.slot > 0 && !a.busy(),
+        )
+        .sort((a, b) => a.slot - b.slot)
+        .map((a) => a.id),
+    blocks: (p: Point, f?: Fixture) =>
+      people.some(
+        (a) =>
+          a.phase !== "off" &&
+          (a.uses(p) ||
+            (!!f &&
+              a.shelf === f &&
+              ["enter", "choose", "reach", "browse"].includes(a.phase))),
+      ),
     count: () => people.filter((a) => a.phase !== "off").length,
     empty: () => people.every((a) => a.phase === "off"),
     ready: (g: Game, lane = 0) =>

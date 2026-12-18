@@ -10,7 +10,9 @@ export const settings = {
   reducedEffects: "Off",
   quality: "Medium",
   battery: "Off",
-  master:85,brightness:55,music:40,
+  master: 85,
+  brightness: 55,
+  music: 40,
   effects: 60,
   window: 1.5,
 };
@@ -18,7 +20,8 @@ try {
   Object.assign(
     settings,
     JSON.parse(
-      localStorage.getItem("ohpets.options8")??localStorage.getItem("ohpets.options7") ??
+      localStorage.getItem("ohpets.options8") ??
+        localStorage.getItem("ohpets.options7") ??
         localStorage.getItem("ohpets.options") ??
         "{}",
     ),
@@ -47,30 +50,51 @@ export function configure(k: string) {
       (list.indexOf(settings[k as keyof typeof settings]) + 1) % list.length
     ],
   });
-  mix();try {
+  mix();
+  try {
     localStorage.setItem("ohpets.options8", JSON.stringify(settings));
   } catch {}
 }
 let ac: AudioContext | undefined,
   step = 0;
-let master:GainNode,musicBus:GainNode,effectsBus:GainNode
-export function mix(){
- if(!ac)return
- for(const [bus,v] of [[master,settings.master],[musicBus,settings.musicEnabled==="On"?settings.music:0],[effectsBus,settings.soundEnabled==="On"?settings.effects:0]] as const)bus.gain.setTargetAtTime(v/100,ac.currentTime,.025)
+let master: GainNode, musicBus: GainNode, effectsBus: GainNode;
+export function mix() {
+  if (!ac) return;
+  for (const [bus, v] of [
+    [master, settings.master],
+    [musicBus, settings.musicEnabled === "On" ? settings.music : 0],
+    [effectsBus, settings.soundEnabled === "On" ? settings.effects : 0],
+  ] as const)
+    bus.gain.setTargetAtTime(v / 100, ac.currentTime, 0.025);
 }
-function audio(){
- if(!ac){
- ac=new AudioContext()
- const limiter=ac.createDynamicsCompressor()
- limiter.threshold.value=-12;limiter.ratio.value=10;limiter.attack.value=.003
- master=ac.createGain();musicBus=ac.createGain();effectsBus=ac.createGain()
- musicBus.connect(master);effectsBus.connect(master);master.connect(limiter).connect(ac.destination);mix()
- }
- if(ac.state!=="running"&&!document.hidden)void ac.resume().catch(()=>{})
- return ac
+function audio() {
+  if (!ac) {
+    ac = new AudioContext();
+    const limiter = ac.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.ratio.value = 10;
+    limiter.attack.value = 0.003;
+    master = ac.createGain();
+    musicBus = ac.createGain();
+    effectsBus = ac.createGain();
+    musicBus.connect(master);
+    effectsBus.connect(master);
+    master.connect(limiter).connect(ac.destination);
+    mix();
+  }
+  if (ac.state !== "running" && !document.hidden)
+    void ac.resume().catch(() => {});
+  return ac;
 }
-document.addEventListener("pointerdown",()=>{if(window.AudioContext)audio()})
-document.addEventListener("visibilitychange",()=>{if(ac){if(document.hidden)void ac.suspend();else audio()}})
+document.addEventListener("pointerdown", () => {
+  if (window.AudioContext) audio();
+});
+document.addEventListener("visibilitychange", () => {
+  if (ac) {
+    if (document.hidden) void ac.suspend();
+    else audio();
+  }
+});
 export function sound(freq: number, len = 0.14, music = false, volume = 1) {
   if (
     (music ? settings.musicEnabled : settings.soundEnabled) === "Off" ||
@@ -78,18 +102,18 @@ export function sound(freq: number, len = 0.14, music = false, volume = 1) {
     !window.AudioContext
   )
     return;
-  const a=audio();
+  const a = audio();
 
-  const v=volume;
+  const v = volume;
   if (!v) return;
   const o = a.createOscillator(),
     g = a.createGain(),
     t = a.currentTime;
   o.frequency.value = freq;
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(v * (music ? .125 : .29), t + 0.018);
+  g.gain.linearRampToValueAtTime(v * (music ? 0.125 : 0.29), t + 0.018);
   g.gain.exponentialRampToValueAtTime(0.00001, t + len);
-  o.connect(g).connect(music?musicBus:effectsBus);
+  o.connect(g).connect(music ? musicBus : effectsBus);
   o.start();
   o.stop(t + len);
 }
@@ -128,10 +152,7 @@ export function rustle(frequency: number, duration: number, volume = 0.12) {
   filter.frequency.setValueAtTime(frequency, t);
   filter.frequency.exponentialRampToValueAtTime(frequency * 0.56, t + duration);
   gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(
-    volume*1.9,
-    t + 0.018,
-  );
+  gain.gain.linearRampToValueAtTime(volume * 1.9, t + 0.018);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
   src.connect(filter).connect(gain).connect(effectsBus);
   src.start(t);
