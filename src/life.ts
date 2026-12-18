@@ -40,6 +40,7 @@ import {
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { scene, cam } from "./art";
 export { names };
+import {thirdSlot} from "./game"
 const shopperLimit = 2;
 const world = (p: Point) => new V(p.x * X, 0, p.z * Z);
 export function walker(n: N, id: number, outfit?: number[]) {
@@ -67,7 +68,7 @@ export function walker(n: N, id: number, outfit?: number[]) {
       route = [];
       root.position.copyFrom(world(tile));
     },
-    tile: () => tile,
+    uses:(p:Point)=>[tile,...route].some(b=>b.x===p.x&&b.z===p.z),tile: () => tile,
     busy: () => !!route.length,
     step(dt: number, t: number, speed = 2.6) {
       model.walk(t, !!route.length);
@@ -207,7 +208,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
       (delay -= dt) <= 0 &&
       displays.length &&
       people.filter((a) => a.phase !== "off" && a.phase !== "out").length <
-        shopperLimit
+        (thirdSlot(g)?3:shopperLimit)
     ) {
       const a = people[g.visits % people.length];
       if (a.phase === "off") {
@@ -366,6 +367,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
     tick,
     depart,
     reset,
+    blocks:(p:Point,f?:Fixture)=>people.some(a=>a.phase!=="off"&&(a.uses(p)||(!!f&&a.shelf===f&&["choose","reach","browse"].includes(a.phase)))),
     count: () => people.filter((a) => a.phase !== "off").length,
     empty: () => people.every((a) => a.phase === "off"),
     ready: (g: Game, lane = 0) =>

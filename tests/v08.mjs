@@ -45,3 +45,25 @@ test("140 percent is refused and cheap stock can sell",()=>{
  assert.equal(inspect(g,v,f).length,price===22400?0:1)
  }
 })
+import {improve,capacity,rowCapacity,stow,thirdSlot,checkoutAnchor} from "../src/game.ts"
+test("Live move, upgrades, inventory and storage survive reload",()=>{
+ const g=fresh("Fern"),f=fixture(19,0,2)
+ g.phase="Open";assert.ok(place(g,f));assert.ok(!improve(g,f))
+ g.boxes=[{sku:0,n:4}]
+ assert.ok(transfer(g,f,0,0));assert.ok(!stow(g,1))
+ g.cash=500000;g.xp=threshold(18)
+ for(const n of [12,20,30,40]){assert.ok(improve(g,f));assert.equal(capacity(f),n)}
+ assert.equal(rowCapacity(f,0),14)
+ assert.ok(place(g,{...f,x:1},1))
+ const s=upgrade8(g)
+ assert.deepEqual(s.fixtures[1],{...f,x:1})
+ assert.ok(transfer(s,s.fixtures[1],0,0,true));assert.ok(stow(s,1))
+ const cash=s.cash
+ assert.ok(place(s,s.stored[0]));assert.equal(s.cash,cash)
+ assert.equal(s.fixtures[1].tier,5)
+})
+test("Starter till has room for three and anchors turn behind desk",()=>{
+ const g=fresh("Fern"),f=g.fixtures[0]
+ assert.ok(thirdSlot(g))
+ for(let r=0;r<4;r++){const a=checkoutAnchor({...f,x:0,z:0,r});assert.deepEqual([a.x,a.z],[[0,1.04], [1.04,0],[0,-1.04],[-1.04,0]][r])}
+})

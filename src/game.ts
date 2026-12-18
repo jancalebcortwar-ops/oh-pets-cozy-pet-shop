@@ -150,6 +150,7 @@ export function deliveryStep(
   return changed;
 }
 export const fixture = (type: number, x: number, z: number, r = 0) => ({
+  id:Math.random().toString(36).slice(2),tier:1,
   type,
   legacy: false,
   free: false,
@@ -327,7 +328,7 @@ export function legacyShop(name: string) {
     minutes: 480,
     phase: "Morning" as "Morning" | "Open" | "Closing" | "Report",
     camera: { x: 0, y: 0, z: 1 },
-    fixtures: [] as Fixture[],
+    stored:[] as Fixture[],fixtures: [] as Fixture[],
     boxes: [] as Bin[],
     pending: [] as Delivery[],
     racks: 2,
@@ -430,6 +431,7 @@ while(high-low>1){const m=Math.floor((high+low)/2);if(threshold(m)<=g.xp)low=m;e
 return low}
 export function upgrade8(old:Game|null){
  if(!old)return null
+ old=structuredClone(old);old.stored??=[];for(const f of old.fixtures??[]){f.id??=fixture(f.type,0,0).id;f.tier??=1}
  if(old.revision===8)return old
  const g=upgrade7(structuredClone(old))
  if(!g)return null
@@ -442,11 +444,11 @@ export function earn(g: Game, n: number) {
   g.log.xp += n;
 }
 export function place(g: Game, f: Fixture, index = -1) {
-  const a = catalog[f.type],
+  const owned=g.stored.findIndex(s=>s.id===f.id), a = catalog[f.type],
     fs = g.fixtures.slice();
   if (
-    g.phase !== "Morning" ||
-    (index < 0 && (a.price > g.cash || !canBuy(g, f.type)))
+    g.phase==="Report" || (g.phase!=="Morning" && ["Till","Pack","Groom","Pet"].includes(kind(f))) ||
+    (index < 0 && owned<0 && (a.price > g.cash || !canBuy(g, f.type)))
   )
     return false;
   if (g.phone?.sealed) return false;
@@ -457,14 +459,14 @@ export function place(g: Game, f: Fixture, index = -1) {
     if (fs[index]?.type !== f.type) return false;
     fs[index] = {
       ...f,
-      legacy: fs[index].legacy,
+      tier:fs[index].tier,id:fs[index].id,legacy: fs[index].legacy,
       free: fs[index].free,
       bins: fs[index].bins,
     };
   }
   if (!valid(fs, g.wing)) return false;
   g.fixtures = fs;
-  if (index < 0) {
+  if(index<0&&owned>=0)g.stored.splice(owned,1);else if (index < 0) {
     g.cash -= a.price;
     g.log.furniture += a.price;
   }
@@ -537,7 +539,7 @@ export function transfer(
     if (
       !a?.n ||
       !fits(f, a.sku) ||
-      b.n >= catalog[f.type].cap ||
+      b.n >= rowCapacity(f,row) ||
       (b.n && b.sku !== a.sku)
     )
       return false;
@@ -901,4 +903,33 @@ export function rotateStation(g: Game, w: Worker) {
   const other = slots[next];
   if (other) other.zone = index + 1;
   w.zone = next + 1;
+}
+
+export const tiers=[ [6,1,0],[12,3,25000],[20,7,50000],[30,12,100000],[40,18,200000] ]
+export function capacity(f:Fixture,t=f.tier??1){
+return f.bins.length?Math.max(tiers[t-1][0],catalog[f.type].cap*3+(t-1)*3):0
+}
+export const rowCapacity=(f:Fixture,i:number)=>Math.floor((capacity(f)+2-i)/3)
+export function improve(g:Game,f:Fixture){
+const next=tiers[f.tier]
+if(!next||!f.bins.length||!g.fixtures.includes(f)||level(g)<next[1]||g.cash<next[2])return false
+g.cash-=next[2];g.log.furniture+=next[2];f.tier++
+return true
+}
+export function checkoutAnchor(f:Fixture){
+const p=front(f,(f.r+2)%4)
+return {x:f.x*1.59+(p.x-f.x)*1.04,z:f.z*1.46+(p.z-f.z)*1.04}
+}
+export function thirdSlot(g:Game,p?:Point){
+ const ds=counters(g)
+ if(ds.length!==1)return false
+ const slot=front(ds[0],ds[0].r,3)
+ return (!p||key(p)===key(slot))&&inside(slot,g.wing)&&key(slot)!==key(entry)&&key(slot)!=="-3,2"&&!g.fixtures.some(f=>key(slot)===key(f)||key(slot)===key(front(f,f.r)))
+}
+export function stow(g:Game,i:number){
+const f=g.fixtures[i]
+if(!f||(!f.bins.length&&kind(f)!=="Decor")||f.bins.some(b=>b.n))return false
+g.stored.push(...g.fixtures.splice(i,1))
+for(const v of g.trips)v.seen=v.seen.filter(n=>n!==i).map(n=>n>i?n-1:n)
+return true
 }

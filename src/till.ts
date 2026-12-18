@@ -234,7 +234,12 @@ export function checkout() {
         actors[id].root.setEnabled(true);
       }
     },
-    tick(dt: number, t: number) {
+    tick(dt: number, t: number,waiting:number[]) {
+actors.forEach((a,id)=>{if(id===q?.who||id===depart)return
+const j=waiting.indexOf(id)
+a.root.setEnabled(j>=0)
+if(j>=0){a.root.position.set(1.48+j*1.24,0,1.68+j*.58);a.root.rotation.y=.32;a.walk(t+id,false);a.reach(.18)}
+})
       drawer.tick(q, dt);
       updateMonitor(q);
       if (q && slots.size && Math.floor(t * 2) !== Math.floor((t - dt) * 2))

@@ -1,3 +1,4 @@
+import {rowCapacity,capacity,improve,tiers} from "./game"
 import {adjust,band,valuations} from "./pricing";import { stations, rotateStation } from "./game";
 import { finishingTasks } from "./office";
 import {
@@ -250,6 +251,13 @@ const guests = life(
     if (mode === "shop" && !modal) say(s);
   },
 );
+import {thirdSlot,stow} from "./game"
+import {workerBlocks} from "./office"
+let undoMove:Fixture|undefined
+function safe(p:Fixture,i:number){
+const f=g.fixtures[i]
+return !(g.phase!=="Morning"&&["Till","Pack","Groom","Pet"].includes(kind(p)))&&!guests.blocks(p,f)&&!workerBlocks(p,f)&&!(g.phase!=="Morning"&&thirdSlot(g,p)&&g.trips.length+g.queue.length>=3)
+}
 let draft: Fixture | null = null,
   editing = -1,
   ghost: N | undefined,
@@ -288,7 +296,7 @@ function eta() {
 function refresh() {
   room.resize(g.wing);
   if (mode === "basement") storage.rebuild(g);
-  view.rebuild(g, editing);
+  view.rebuild(g,g.phase==="Morning"?editing:-1);
   dirty = false;
 }
 function switchTo(next: string) {
@@ -296,6 +304,7 @@ function switchTo(next: string) {
   if (next !== "mop") cleaner.begin();
   stop();
   modal = "";
+  if(next!=="edit")undoMove=undefined
   mode = next;
   const outside = ["menu", "day"].includes(mode);
   streetView.p.setEnabled(outside);
@@ -397,7 +406,7 @@ function preview() {
   ok =
     !g.dirt.some((d) => d.x === draft!.x && d.z === draft!.z) &&
     !(draft.x === -3 && draft.z === 2) &&
-    valid([...fs, draft], g.wing);
+    valid([...fs, draft], g.wing)&&safe(draft,editing);
   ghost = furniture(room.p, draft, g, "preview");
   const c = ok ? "#48e399" : "#fb514f";
   box(
@@ -561,7 +570,7 @@ function tap(x: number, y: number) {
       } else say("Tap a listed product on its shelf");
       return;
     }
-    if (f.bins.length) stockAt(i, false);
+    if (f.bins.length) {switchTo("edit");select(f,i)}
     else if (kind(f) === "Till") {
       lane = counters(g).indexOf(f);
       switchTo("till");
@@ -862,7 +871,7 @@ function draw() {
       " · " +
       b.n +
       "/" +
-      catalog[f.type].cap +
+      rowCapacity(f,bin) +
       "</div>" +
       B("down", "↓") +
       B("nextShelf", "Shelf ›") +
@@ -871,7 +880,7 @@ function draw() {
     s =
       "<header>" +
       B("back", "Done", "light") +
-      (!draft ? B("expand", "Expand Shop") : "") +
+      (!draft && g.phase==="Morning" ? B("expand", "Expand Shop") : "")+(!draft&&undoMove?B("undoMove","Undo move"):"") +
       '<div class="chip">' +
       (draft
         ? ok
@@ -886,19 +895,21 @@ function draw() {
         "<footer>" +
         B("cancel", "Cancel", "light") +
         B("rotate", "Rotate") +
-        (editing >= 0 && !g.fixtures[editing].free
+(editing>=0&&draft.bins.length?B("restockShelf","Restock")+B("improve","Lv "+draft.tier+" · "+sum(draft.bins.map(b=>b.n))+"/"+capacity(draft)+(tiers[draft.tier]?" → "+capacity(draft,draft.tier+1)+" · "+money(tiers[draft.tier][2])+" Lv "+tiers[draft.tier][1]:" Deluxe"),"",!tiers[draft.tier]||level(g)<tiers[draft.tier][1]||g.cash<tiers[draft.tier][2]):"")+
+(editing>=0&&(draft.bins.length||kind(draft)==="Decor")?B("storeItem","Store"):"")+
+        (editing >= 0 && g.phase==="Morning" && !g.fixtures[editing].free
           ? B("sell", "Sell 75%", "coral")
           : "") +
         B(
           "place",
-          editing < 0 ? "Buy " + money(catalog[draft.type].price) : "Move",
+          editing < 0 ? g.stored.some(s=>s.id===draft!.id)?"Place":"Buy " + money(catalog[draft.type].price) : "Move",
           "",
           !ok,
         ) +
         "</footer>";
     else
       s +=
-        '<div class="catalog">' +
+        '<div class="catalog">' +g.stored.map((f,i)=>B("stored"+i,thumb(f.type,false)+"Owned · "+catalog[f.type].name,"light")).join("")+
         catalog
           .map((a, i) => ({ a, i }))
           .sort((x, y) => Number(y.i === 19) - Number(x.i === 19))
@@ -961,7 +972,7 @@ function draw() {
         level(g) < 5 && !g.staff.length,
       ) +
       B("book", "Notebook", "light") +
-      B("edit", "Edit", "", g.phase !== "Morning") +
+      B("edit","Edit") +
       '</footer><div class="actions">' +
       B(
         "toggle",
@@ -1033,7 +1044,7 @@ function draw() {
   }
 
   if (g.phase === "Closing" && mode !== "menu")
-    s += '<div id="closing" class="chip">' + closingText() + "</div>";
+    s += '<div id="closing" class="chip" '+(mode==="till"?'style="top:auto;bottom:4%"':"")+'>' + closingText() + "</div>";
   ui.innerHTML = s;
 }
 function closingText() {
@@ -1512,6 +1523,7 @@ function resize() {
 ui.onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
   if (!id) return;
+  if(id.startsWith("stored"))return select(g.stored[+id.slice(6)])
   sound(345, 0.045);
   const i = Number(id.replace(/\D/g, "")),
     q = front,
@@ -1829,7 +1841,7 @@ ui.onclick = (e) => {
         break;
       case "edit":
         if (g.phone?.sealed) return say("Wait for the courier");
-        if (g.phase === "Morning") return switchTo("edit");
+        if(g.phase!=="Report") return switchTo("edit");
         return;
       case "rotate":
         if (draft) {
@@ -1837,11 +1849,20 @@ ui.onclick = (e) => {
           preview();
         }
         return;
-      case "place":
-        if (draft && place(g, draft, editing)) {
+case "undoMove":{
+const f=undoMove,i=g.fixtures.findIndex(s=>s.id===f?.id)
+if(!f||i<0||!safe(f,i)||!place(g,f,i))return say("Path busy")
+undoMove=undefined;return switchTo("edit")}
+case "restockShelf":return stockAt(editing,false)
+case "improve":if(draft&&confirm("Upgrade "+catalog[draft.type].name+" for "+money(tiers[draft.tier][2])+"?")&&improve(g,g.fixtures[editing]))return switchTo("edit");return
+case "storeItem":if(draft&&safe(g.fixtures[editing],editing)&&stow(g,editing))return switchTo("edit");return say("Empty shelf or wait for access")
+case "place":{
+const old=g.fixtures[editing]
+        if (draft && safe(draft,editing)&&place(g, draft, editing)) {
+undoMove=old
           return switchTo("edit");
         }
-        return say("Check funds, access and till limit");
+        return say("Check funds, access and till limit");}
       case "sell":
         if (confirm("Sell furniture for 75%? Stock returns to boxes.")) {
           sell(g, editing);
@@ -2070,7 +2091,7 @@ engine.runRenderLoop(() => {
         draw();
       }
     }
-    if (mode !== "edit" && mode !== "stock" && !["Report"].includes(g.phase)) {
+    if (mode !== "stock" && !["Report"].includes(g.phase)) {
       const hadCall = !!g.phone,
         appointments = g.log.appointments;
       const result = staffTick(
@@ -2102,7 +2123,7 @@ engine.runRenderLoop(() => {
         till.refresh(q);
         draw();
       }
-      till.tick(dt, t);
+      till.tick(dt,t,laneQueue(g,lane).slice(1).map(a=>a.who));
       const c = document.querySelector<HTMLElement>("#combo");
       if (c && q) {
         const left = Math.max(0, settings.window - (t - q.last));
@@ -2260,7 +2281,7 @@ function plan() {
     const f = g.fixtures[k],
       a = catalog[f.type],
       n = sum(f.bins.map((b) => b.n)),
-      cap = a.cap * f.bins.length;
+      cap = capacity(f);
     return B(
       "locate" + k,
       (f.bins.length ? (kind(f) === "Any" ? "Oak" : kind(f)) : a.name) +
@@ -2384,7 +2405,7 @@ function inventory(i: number) {
     .flatMap((f) =>
       f.bins
         .filter((b) => b.sku === i)
-        .map((b) => ({ n: b.n, cap: catalog[f.type].cap })),
+        .map((b,i) => ({ n: b.n, cap: rowCapacity(f,i) })),
     );
   const n = sum(rows.map((b) => b.n)),
     cap = sum(rows.map((b) => b.cap));

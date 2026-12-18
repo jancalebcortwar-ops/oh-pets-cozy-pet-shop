@@ -1,3 +1,4 @@
+import {rowCapacity} from "./game"
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { sticker, trim, parquet, blossoms, print, mascot, pallet } from "./art";
@@ -299,7 +300,8 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
   for (const j of [-1, 1]) box(p, j * 1.16, 1.31, 0, 0.14, 2.62, 0.91, wood);
   for (let j = 0; j < 3; j++) {
     const n = node(p, 0, 0.18 + j * 0.78, 0, "row" + j),
-      b = f.bins[j];
+      b = f.bins[j],cap=rowCapacity(f,j);
+if(f.tier>1){box(n,0,.175,.12,2.14,.07,.58,gold);for(let k=1;k<f.tier;k++)box(n,-1.05+k*.09,0,-.56,.056,.114,.04,gold)}
     box(
       n,
       0,
@@ -327,11 +329,11 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
       -0.55,
       0.95,
       0.2,
-      (b.n ? "₱" + g.prices[b.sku] / 100 + "  " : "") + b.n + "/" + a.cap,
+      (b.n ? "₱" + g.prices[b.sku] / 100 + "  " : "") + b.n + "/" + cap,
     );
     if (b.n) {
       // Batch one unit by material, then share its geometry across the row.
-      const unit = node(n, (-(a.cap - 1) * 1.04) / a.cap, 0.08, -0.18);
+      const cols=Math.min(7,cap),scale=Math.min(1,5/cols),unit=node(n,-(cols-1)*1.04/cols,.08,-.25);unit.scaling.setAll(scale);
       bag(unit, 0, 0, 0, b.sku);
       pack(unit);
       for (const mesh of unit.getChildMeshes()) {
@@ -339,7 +341,7 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
         for (let k = 1; k < b.n; k++) {
           const copy = mesh.createInstance("stock");
           copy.parent = unit;
-          copy.position.x += (k * 2.08) / a.cap;
+          copy.position.x += (k%cols)*2.08/cols/scale; copy.position.z+=Math.floor(k/cols)*.37/scale;
         }
       }
     }

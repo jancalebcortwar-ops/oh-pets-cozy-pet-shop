@@ -1,3 +1,4 @@
+import {rowCapacity,checkoutAnchor} from "./game"
 import { stations } from "./game";
 import { counters, laneQueue } from "./game";
 import { wipe, styles, type Patch } from "./daily";
@@ -295,6 +296,7 @@ export function staffTick(
     const a = team.get(w)!,
       actor = a.actor,
       root = actor.root;
+root.setEnabled(!handoff);
     const pace =
       0.55 +
       w.speed * 0.09 +
@@ -402,8 +404,8 @@ export function staffTick(
                     targetShelf(f) &&
                     fits(f, b.sku) &&
                     f.bins.some(
-                      (c) =>
-                        !c.n || (c.sku === b.sku && c.n < catalog[f.type].cap),
+                      (c,i) =>
+                        !c.n || (c.sku === b.sku && c.n < rowCapacity(f,i)),
                     ),
                 ),
             );
@@ -419,7 +421,7 @@ export function staffTick(
             targetShelf(f) &&
             fits(f, b.sku) &&
             f.bins.some(
-              (c) => !c.n || (c.sku === b.sku && c.n < catalog[f.type].cap),
+              (c,i) => !c.n || (c.sku === b.sku && c.n < rowCapacity(f,i)),
             ),
         );
         if (!f || !actor.routeTo(g, front(f, f.r))) {
@@ -511,8 +513,7 @@ export function staffTick(
         a.job = f;
         const x = point.x - f.x,
           z = point.z - f.z;
-        // Stand slightly off center so the scanner stays visible past the cashier.
-        a.station = {
+        a.station = cashier?checkoutAnchor(f):{
           x: f.x * 1.59 + x * 0.94 - z * 0.47,
           z: f.z * 1.46 + z * 0.94 + x * 0.47,
         };
@@ -611,3 +612,4 @@ export function finishingTasks(g: Game) {
     );
   });
 }
+export function workerBlocks(p:Fixture,f?:Fixture){return [...team.values()].some(a=>a.actor.uses(p)||!!f&&a.job===f&&kind(f)!=="Till")}
