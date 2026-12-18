@@ -84,10 +84,14 @@ export function shop() {
   for (const x of [-4.6, 0, 4.6]) {
     pot(p, x, 4.6, 2, 0.034, 2, oak);
     pot(p, x, 3.65, 2, 0.23, 0.35, pine, 4);
-    ball(p, x, 3.46, 2, 0.42, 0.3, 0.42, milk);
+    ball(p, x, 3.46, 2, 0.42, 0.3, 0.42, "#fff1ac");
+  }
+  for (const x of [-4.6, 0, 4.6]) {
+    pot(p, x, 3.52, 2, 0.5, 0.08, gold);
+    pot(p, x, 3.91, 2, 0.14, 0.16, oak);
   }
   box(p, -3.2, 0.01, 6, 5, 0.02, 5, "#e2c291");
-  box(p, -3.2, 1.5, 7, 5, 3, 0.1, "#93ceaa");
+  box(p, -3.2, 1.5, 7, 5, 3, 0.1, "#92cfa9");
   for (const x of [-4.25, -2.15]) box(p, x, 1.5, 3.87, 0.15, 3, 0.25, oak);
   box(p, -3.2, 2.8, 3.77, 2.3, 0.5, 0.35, pine);
   const signs = ["CLOSED", "OPEN"].map((s) =>
@@ -133,6 +137,18 @@ export function counter(parent: N) {
   register.rotation.x = 0.15;
   box(desk, 0, 1.2, 0, 0.73, 0.07, 0.66, ink);
   box(desk, 0, 1.24, 0, 0.61, 0.015, 0.52, "#405462");
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 2; j++)
+      box(
+        desk,
+        0.75 + i * 0.15,
+        1.39,
+        -0.14 + j * 0.12,
+        0.115,
+        0.035,
+        0.085,
+        i === 2 ? gold : milk,
+      );
   const laser = node(desk);
   box(laser, 0, 1.26, 0, 0.6, 0.025, 0.035, "#ff4545");
   box(desk, -0.91, 1.19, 0, 1.03, 0.05, 1.19, "#476365");
@@ -179,6 +195,11 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1) {
   box(p, 0, 2.65, 0, 2.48, 0.34, 0.96, color);
   for (const i of [-1, 1]) ball(p, i * 1.2, 2.65, 0, 0.34, 0.34, 0.96, color);
   label(p, 0, 2.65, -0.5, 1.98, 0.33, a.name);
+  for (const k of [-1, 1]) {
+    box(p, k * 1.14, 1.28, -0.47, 0.06, 2.45, 0.04, oak);
+    for (let j = 0; j < 3; j++)
+      ball(p, k * 1.14, 0.29 + 0.78 * j, -0.51, 0.065, 0.065, 0.04, gold);
+  }
   shadow(p, 0, 0, 3.6, 2);
 }
 export function furniture(p: N, f: Fixture, g: Game, id: string) {

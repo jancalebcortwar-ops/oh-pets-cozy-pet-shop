@@ -29,8 +29,8 @@ try {
     isMobile: true,
   });
   await p.addInitScript((game) => {
-    if (!localStorage.getItem("ohpets.v4"))
-      localStorage.setItem("ohpets.v4", JSON.stringify(game));
+    if (!localStorage.getItem("ohpets.v5"))
+      localStorage.setItem("ohpets.v5", JSON.stringify(game));
   }, game);
   await p.goto("http://localhost:4195/oh-pets-cozy-pet-shop/");
   await p.tap("#continue");
@@ -39,7 +39,7 @@ try {
   assert.equal(await p.locator("#qty1").innerText(), "0");
   assert.equal(await p.locator("#checkout").isDisabled(), true);
   const saved = await p.evaluate(() =>
-    JSON.parse(localStorage.getItem("ohpets.v4")),
+    JSON.parse(localStorage.getItem("ohpets.v5")),
   );
   assert.equal(saved.cash, game.cash);
   assert.deepEqual(saved.pending, []);

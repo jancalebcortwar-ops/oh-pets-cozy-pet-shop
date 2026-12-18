@@ -626,3 +626,113 @@ summary {
 .checklist button {
   margin-top: 0.25rem;
 }
+
+.tools {
+  position: absolute;
+  left: 1.4%;
+  top: 38%;
+  display: grid;
+  gap: 0.56rem;
+}
+.tools button {
+  font-size: 0.96rem;
+  padding: 0.3rem 0.63rem;
+}
+.roles,
+.filters,
+.racks {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+}
+.roles button,
+.racks button {
+  width: auto;
+  margin: 0;
+  font-size: 0.92rem;
+}
+.profile svg {
+  width: 3.7rem;
+  height: 3.7rem;
+}
+.profile p {
+  font-size: 0.85rem;
+  padding: 0.5rem;
+  background: #fff6e6;
+  border-radius: 0.6rem;
+}
+.map {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.24rem;
+}
+.map > * {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  font-size: 0.84rem;
+  background: #f4dbb7;
+  border-radius: 0.5rem;
+}
+.map button {
+  margin: 0;
+  padding: 0.15rem;
+  background: #7cd8b8;
+  overflow-wrap: anywhere;
+  line-height: 1;
+}
+.map .coral {
+  background: #ff987f;
+}
+.map .amber {
+  background: #ffce64;
+}
+.map .light {
+  background: #ffe9c8;
+}
+.filters select {
+  font: inherit;
+  border: 2px solid #be865f;
+  border-radius: 0.9rem;
+  color: var(--brown);
+  background: #fff8eb;
+  padding: 0.65rem;
+  pointer-events: auto;
+}
+.bonus {
+  margin-top: 0.8rem;
+  padding: 0.6rem;
+  border-radius: 0.8rem;
+  background: #ffebcc;
+  font-size: 0.89rem;
+}
+.title .bonus button {
+  font-size: 1rem;
+  margin-top: 0.5rem;
+}
+.fitting {
+  justify-items: end;
+  background: linear-gradient(90deg, transparent, #52333066);
+}
+.fitting article {
+  margin-right: 3vw;
+  width: 51vw;
+  padding: 0.85rem;
+}
+.fitting .bar button {
+  padding: 0.25rem;
+  font-size: 0.94rem;
+}
+.fitting span {
+  font-size: 1.35rem;
+}
+.ware [id^="stock"] {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  clear: both;
+}

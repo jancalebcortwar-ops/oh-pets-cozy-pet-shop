@@ -1,3 +1,22 @@
+import { lighting } from "./art";
+import { type Worker, collections, licensed } from "./game";
+import {
+  migrateTeam,
+  claim,
+  rewards,
+  license,
+  hire,
+  applicants,
+  unlock,
+  careers,
+  titles,
+  fabric,
+  garments,
+  activity,
+} from "./team";
+let tab = 0,
+  dressed = 0,
+  previewBody: ReturnType<typeof person> | undefined;
 import { packing } from "./packing";
 import { upgrade, collect, seal, list, packItem, courierStep } from "./orders";
 import { depot } from "./depot";
@@ -48,7 +67,7 @@ import { sound, settings, configure } from "./sound";
 import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
-  key = "ohpets.v4";
+  key = "ohpets.v5";
 const read = (k: string) => {
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
@@ -59,7 +78,10 @@ const read = (k: string) => {
 const legacy = read("ohpets.v1");
 let saved: Game | null =
     read(key) ??
-    upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
+    migrateTeam(
+      read("ohpets.v4") ??
+        upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
+    ),
   g = saved ?? fresh("Pawberry Pets");
 let mode = "menu",
   modal = "",
@@ -129,9 +151,11 @@ function save() {
   if (mode === "menu") return;
   if (level(g) > lastLevel) {
     say(
-      lastLevel < 10 && level(g) >= 10
-        ? "Phone orders unlocked · Packing bench available"
-        : "Level " + level(g) + " · New rewards!",
+      lastLevel < 5 && level(g) >= 5
+        ? "Hire your first employee · Staff unlocked"
+        : lastLevel < 10 && level(g) >= 10
+          ? "Phone orders unlocked · Packing bench available"
+          : "Level " + level(g) + " · New rewards!",
     );
     sound(990, 0.4);
     burst();
@@ -155,6 +179,7 @@ const streetView = street(),
   storage = depot(room.p),
   view = storeView(room.p),
   till = checkout();
+const illuminate = lighting(room.p, storage.p);
 const guests = life(
   room.p,
   () => {
@@ -251,10 +276,14 @@ function switchTo(next: string) {
     focus(true);
     say("Hold a row to transfer one at a time");
   }
-  if (prevMode !== mode && settings.reducedEffects !== "On") {
+  if (
+    prevMode !== mode &&
+    ![prevMode, mode].every((m) => ["shop", "edit"].includes(m)) &&
+    settings.reducedEffects !== "On"
+  ) {
     canvas.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 370 });
-    prevMode = mode;
   }
+  prevMode = mode;
   save();
   draw();
 }
@@ -341,7 +370,8 @@ function which(x: number, y: number) {
       !m.name.includes("flying"),
   );
   let a = hit?.pickedMesh as import("@babylonjs/core/node").Node | null;
-  const pattern = mode === "stock" ? /^row\d+$/ : /^(f|b|item|parcel)\d+$/;
+  const pattern =
+    mode === "stock" ? /^row\d+$/ : /^(f|b|item|parcel|switch)\d+$/;
   while (a && !pattern.test(a.name)) a = a.parent;
   return a?.name || "";
 }
@@ -366,6 +396,7 @@ function tap(x: number, y: number) {
   if (modal || drag(x, y)) return;
   const id = which(x, y),
     i = Number(id.replace(/\D/g, ""));
+  if (id === "switch0") return toggleLight();
   if (mode === "packing" && id.startsWith("parcel")) {
     if (packItem(g, i)) {
       bench.toss(i);
@@ -572,6 +603,10 @@ function updateCart() {
   updateText(button, "Order " + money(cost));
   const off = !cost || cost > g.cash;
   if (button.disabled !== off) button.disabled = off;
+  updateText(
+    document.querySelector("#capacity"),
+    "B1 · " + g.boxes.filter((b) => b.basement).length + "/" + g.racks * 6,
+  );
   updateText(document.querySelector("#budget"), money(g.cash));
   goods.forEach((a, i) => {
     updateText(document.getElementById("qty" + i), String(cart[i]));
@@ -580,12 +615,7 @@ function updateCart() {
       document.getElementById("margin" + i),
       money(g.prices[i] - a.cost),
     );
-    updateText(document.getElementById("stock" + i), String(available(g, i)));
-    const plus = document.querySelector<HTMLButtonElement>("#plus" + i)!;
-    if (plus.disabled && level(g) >= a.level) {
-      plus.disabled = false;
-      updateText(plus, "+");
-    }
+    updateText(document.getElementById("stock" + i), inventory(i).label);
   });
 }
 let drawerTicket: Ticket | undefined;
@@ -621,7 +651,7 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.4", "light") +
+      B("settings", "Settings · v0.5", "light") +
       "</div>";
   else if (mode === "day")
     s =
@@ -633,7 +663,15 @@ function draw() {
           g.day +
           " · " +
           money(g.cash) +
-          B("back", "Start Day"),
+          B("back", "Start Day") +
+          '<div class="bonus">Welcome rewards · Seven visits<br>' +
+          rewards
+            .map((r, j) => (j < g.logins.length ? "✓" : "₱" + r))
+            .join(" · ") +
+          (g.logins.length < 7 && !g.logins.includes(new Date().toDateString())
+            ? B("claim", "Claim ₱" + rewards[g.logins.length])
+            : "") +
+          "</div>",
       ) +
       "</div>";
   else if (mode === "packing" && g.phone) {
@@ -776,7 +814,12 @@ function draw() {
       B("till", "Till") +
       B("order", "Wholesaler", "light") +
       '<span class="space"></span>' +
-      B("staff", "Staff", "light") +
+      B(
+        "staff",
+        level(g) < 5 ? "Staff · Lv 5" : "Staff",
+        "light",
+        level(g) < 5 && !g.staff.length,
+      ) +
       B("book", "Notebook", "light") +
       B("edit", "Edit", "", g.phase !== "Morning") +
       '</footer><div class="actions">' +
@@ -822,7 +865,28 @@ function draw() {
         : " · Tap the packing bench") +
       "</div>";
   }
+  if (["edit", "shop", "basement"].includes(mode) && g.phase !== "Report")
+    s +=
+      '<div class="tools">' +
+      B("plan", "Plan", "light") +
+      B(
+        "lights",
+        "Light " + (g.lamps[+(mode === "basement")] ? "on" : "off"),
+        "light",
+      ) +
+      "</div>";
+  if (modal === "dress") s = "";
   if (modal) s += dialog();
+  previewBody?.root.dispose();
+  previewBody = undefined;
+  if (modal === "dress") {
+    const w = g.staff[dressed];
+    previewBody = person(room.p, w.look, w.outfit);
+    previewBody.root.parent = cam;
+    previewBody.root.position.set(-1.12, -1.12, 3.55);
+    previewBody.root.rotation.x = -0.25;
+  }
+
   ui.innerHTML = s;
 }
 function clock() {
@@ -936,6 +1000,10 @@ function report() {
 }
 
 function dialog() {
+  if (modal === "staff") return panel(staffPage(), true);
+  if (modal === "plan") return panel(plan(), true);
+  if (modal === "dress") return wardrobe();
+
   const back = B("resume", "Back", "light");
   if (modal === "history")
     return panel(
@@ -1035,8 +1103,9 @@ function dialog() {
           .join(""),
       true,
     );
+  if (modal === "licenses") return panel(licensePage(), true);
   if (modal === "order") {
-    const cost = sum(cart.map((n, i) => n * goods[i].cost * 6));
+    const cost = sum(cart.map((n, i) => n * goods[i].cost * goods[i].size));
     return panel(
       '<div class="bar">' +
         back +
@@ -1044,7 +1113,21 @@ function dialog() {
         money(g.cash) +
         "</b>" +
         B("checkout", "Order " + money(cost), "", !cost || cost > g.cash) +
-        '</div><div class="wares">' +
+        B("fill", "Fill Cart", "light") +
+        B("licenses", "Licenses", "light") +
+        '</div><div class="filters"><select aria-label="Category" id="category">' +
+        categories
+          .map((n, i) => '<option value="' + i + '">' + n + "</option>")
+          .join("") +
+        '</select><select aria-label="Stock" id="filter">' +
+        filters
+          .map((n, i) => '<option value="' + i + '">' + n + "</option>")
+          .join("") +
+        '</select><b id="capacity">B1 · ' +
+        g.boxes.filter((b) => b.basement).length +
+        "/" +
+        g.racks * 6 +
+        '</b></div><div class="wares">' +
         goods
           .map(
             (a, i) =>
@@ -1054,13 +1137,12 @@ function dialog() {
               a.name +
               "</b> · " +
               a.cat +
-              " · " +
               '<span id="stock' +
               i +
               '">' +
-              available(g, i) +
+              inventory(i).label +
               "</span>" +
-              " in stock<br>Cost " +
+              "<br>Cost " +
               money(a.cost) +
               " × 6 · Suggested " +
               money(a.price) +
@@ -1085,9 +1167,13 @@ function dialog() {
               "</span>" +
               B(
                 "plus" + i,
-                level(g) < a.level ? "Lv " + a.level : "+",
+                licensed(g, i)
+                  ? "+"
+                  : level(g) < a.level
+                    ? "Lv " + a.level
+                    : "License",
                 "",
-                level(g) < a.level,
+                !licensed(g, i),
               ) +
               B("price" + i, "Price", "light") +
               "</div></div>",
@@ -1158,7 +1244,96 @@ ui.onclick = (e) => {
   const i = Number(id.replace(/\D/g, "")),
     q = front,
     scroll = ui.querySelector("article")?.scrollTop ?? 0;
-  if (id.startsWith("transfer") || id.startsWith("first") || id === "sort") {
+  if (id === "catalogBack") modal = "order";
+  else if (id === "licenses") modal = "licenses";
+  else if (id.startsWith("permit")) {
+    const a = collections[i];
+    if (confirm("Unlock " + a.name + " for " + money(a.fee) + "?"))
+      license(g, i);
+  } else if (id === "fill") {
+    goods.forEach((a, k) => {
+      const { n, cap, reserve, incoming } = inventory(k);
+      if (licensed(g, k) && n < Math.max(2, cap / 2))
+        cart[k] = Math.min(
+          99,
+          Math.max(
+            cart[k],
+            Math.ceil(((cap || a.size) - n - reserve - incoming) / a.size),
+          ),
+        );
+    });
+  } else if (id.startsWith("career")) tab = i;
+  else if (id.startsWith("assignTill")) {
+    g.staff.unshift(...g.staff.splice(i, 1));
+  } else if (id.startsWith("floorJob")) {
+    const w = g.staff[i];
+    w.zone = 1 - w.zone;
+  } else if (id.startsWith("zone")) {
+    const w = g.staff[i];
+    w.zone = (w.zone + 1) % 3;
+  } else if (id.startsWith("dress")) {
+    dressed = i;
+    modal = "dress";
+  } else if (id.startsWith("wear")) {
+    const j = i % 10,
+      k = Math.floor(i / 10),
+      w = g.staff[dressed];
+    if (!g.clothes.includes(j)) {
+      if (g.cash < j * 10000) return say("Insufficient funds");
+      if (
+        level(g) < j + 3 ||
+        !confirm("Unlock this color for everyone for " + money(j * 10000) + "?")
+      )
+        return;
+      g.cash -= j * 10000;
+      g.clothes.push(j);
+    }
+    if (k) w.outfit[k - 1] = j;
+    else w.outfit.fill(j);
+  } else if (id.startsWith("recruit")) {
+    const a = applicants[i];
+    if (
+      confirm(
+        "Hire " +
+          a.name +
+          " as " +
+          titles[tab] +
+          " for " +
+          money(a.fee) +
+          " plus " +
+          money(a.salary) +
+          " first wage?",
+      ) &&
+      !hire(g, i)
+    )
+      say("Check level, funds and team size");
+  } else if (
+    id.startsWith("locate") ||
+    id === "lower" ||
+    id.startsWith("rackview")
+  ) {
+    const lower = !id.startsWith("locate"),
+      f = g.fixtures[i];
+    const v = lower ? g.lowerCamera : g.camera;
+    Object.assign(
+      v,
+      lower
+        ? id === "lower"
+          ? home()
+          : { x: -2.68 + i * 3.27, y: 0.85, z: 1.36 }
+        : { x: f.x * X, y: 0.475 * f.z * Z, z: 1.44 },
+    );
+    if (lower !== (mode === "basement"))
+      return switchTo(lower ? "basement" : "shop");
+    modal = "";
+  } else if (id === "lights") return toggleLight();
+  else if (id === "claim") claim(g);
+  else if (id === "plan") modal = "plan";
+  else if (
+    id.startsWith("transfer") ||
+    id.startsWith("first") ||
+    id === "sort"
+  ) {
     if (id.startsWith("transfer")) {
       if (!relocate(g, i))
         return say("Ground staging full · Send a box down first");
@@ -1289,14 +1464,13 @@ ui.onclick = (e) => {
         return;
       case "place":
         if (draft && place(g, draft, editing)) {
-          resetStaff();
           return switchTo("edit");
         }
         return say("Check funds, access and till limit");
       case "sell":
         if (confirm("Sell furniture for 75%? Stock returns to boxes.")) {
           sell(g, editing);
-          resetStaff();
+
           return switchTo("edit");
         }
         return;
@@ -1366,11 +1540,15 @@ ui.onclick = (e) => {
   save();
   draw();
   const a = ui.querySelector("article");
-  if (a && a.scrollTop !== scroll) a.scrollTop = scroll;
+  if (
+    a &&
+    a.scrollTop !== scroll &&
+    !["licenses", "order", "catalogBack", "staff", "dress"].includes(id)
+  )
+    a.scrollTop = scroll;
 };
 let last = 0,
-  autosave = 0,
-  staffTime = 0;
+  autosave = 0;
 window.addEventListener("resize", resize);
 document.addEventListener("visibilitychange", () => {
   last = 0;
@@ -1388,7 +1566,18 @@ engine.runRenderLoop(() => {
   const dt = Math.min(0.14, real);
   last = now;
   t += dt;
-  frame(mode, camera(), dt, t);
+  frame(modal === "dress" ? "till" : mode, camera(), dt, t);
+  illuminate(
+    g.minutes,
+    modal === "dress" ? [true, true] : g.lamps,
+    modal === "dress" ? "menu" : mode,
+    dt,
+  );
+  if (previewBody) {
+    previewBody.root.rotation.y = 0.35 * Math.sin(t);
+    previewBody.walk(t, false);
+  }
+
   if (mode === "menu" || mode === "day") streetView.tick(t);
   else if ((!modal || modal === "order") && g.phase !== "Report") {
     if (hold && mode === "stock" && (holdTime -= dt) <= 0) {
@@ -1459,7 +1648,16 @@ engine.runRenderLoop(() => {
     if (mode !== "edit" && mode !== "stock" && !["Report"].includes(g.phase)) {
       const hadCall = !!g.phone,
         appointments = g.log.appointments;
-      const result = staffTick(g, room.p, dt, t, mode);
+      const result = staffTick(
+        g,
+        room.p,
+        dt,
+        t,
+        mode,
+        storage.p,
+        running && guests.ready(g) ? g.queue[0] : undefined,
+        settle,
+      );
       if (appointments < g.log.appointments && mode === "shop")
         say("Grooming complete · +₱200");
       if (!hadCall && g.phone && mode === "shop")
@@ -1468,20 +1666,6 @@ engine.runRenderLoop(() => {
         dirty = true;
         save();
         draw();
-      }
-      if (
-        mode !== "till" &&
-        running &&
-        guests.ready(g) &&
-        g.staff.some((w) => w.role === "Cashier") &&
-        (staffTime -= dt) <= 0
-      ) {
-        const customer = g.queue[0],
-          i = customer.scan.indexOf(false);
-        if (i < 0) settle(customer, true);
-        else scan(customer, i, t);
-        staffTime =
-          0.82 / (g.staff.find((w) => w.role === "Cashier")?.skill ?? 1);
       }
     }
     if (mode === "till") {
@@ -1517,3 +1701,344 @@ engine.runRenderLoop(() => {
   }
   scene.render();
 });
+
+function staffPage() {
+  const role = careers[tab],
+    locked = level(g) < unlock[tab];
+  const card = (w: Worker, i: number, offer = false) => {
+    const skin = ["#ffca97", "#dc9066", "#ffdbb8"][w.look % 3],
+      hair = ["#492d32", "#9a5031", "#583539", "#c67a40"][w.look % 4];
+    const portrait =
+      '<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="30" fill="#fde0ac"/><ellipse cx="30" cy="58" rx="21" ry="14" fill="' +
+      (fabric[w.outfit[1]] || "#79b5ae") +
+      '"/><circle cx="30" cy="27" r="21" fill="' +
+      hair +
+      '"/><circle cx="30" cy="30" r="18" fill="' +
+      skin +
+      '"/><path d="M10 26Q22 -8 50 24Q35 22 29 15Q21 26 10 26" fill="' +
+      hair +
+      '"/><circle cx="23" cy="30" r="2"/><circle cx="37" cy="30" r="2"/><path d="M27 37q3 4 6 0" fill="none" stroke="#693534" stroke-width="2"/></svg>';
+    return (
+      '<div class="ware profile">' +
+      portrait +
+      "<b>" +
+      esc(w.name) +
+      "</b><br>" +
+      titles[tab] +
+      " · Lv " +
+      w.skill +
+      " · " +
+      money(w.salary) +
+      "/day<br>" +
+      w.trait +
+      "<p>Speed " +
+      w.speed +
+      "/5 · Focus " +
+      w.focus +
+      "/5 · Charm " +
+      w.charm +
+      "/5</p>" +
+      (offer
+        ? B(
+            "recruit" + i,
+            "Hire · " + money(applicants[i].fee),
+            "",
+            locked ||
+              g.cash < w.salary + applicants[i].fee ||
+              g.staff.length >= Math.min(8, level(g)),
+          )
+        : (w.skill === 5 ? "Master" : w.xp + "/50 XP") +
+          " · " +
+          (activity.get(w) || "Starting shift") +
+          "<br>" +
+          (tab === 3
+            ? w.zone
+              ? "G · Reserve racks"
+              : "B1 · Lift"
+            : tab === 0
+              ? g.staff.find((a) => a.role === "Cashier") === w
+                ? "G · Till"
+                : "G · Backup"
+              : tab === 6
+                ? "G · Grooming"
+                : "G · " + ["All aisles", "West", "East"][w.zone]) +
+          '<div class="bar">' +
+          B("dress" + i, "Wardrobe") +
+          B("rename" + i, "Name", "light") +
+          B("fire" + i, "Dismiss", "coral") +
+          "</div>" +
+          B("train" + i, "Train ₱200", "light", w.skill >= 5) +
+          (tab === 0 && g.staff.find((a) => a.role === "Cashier") !== w
+            ? B("assignTill" + i, "Assign Till", "light")
+            : tab === 3
+              ? B("floorJob" + i, "Change floor", "light")
+              : [1, 2, 4, 5].includes(tab)
+                ? B("zone" + i, "Change area", "light")
+                : "")) +
+      "</div>"
+    );
+  };
+  return (
+    '<div class="bar">' +
+    B("resume", "Back", "light") +
+    "<b>Team · " +
+    g.staff.length +
+    "/" +
+    Math.min(8, level(g)) +
+    " · " +
+    money(sum(g.staff.map((w) => w.salary))) +
+    "/day</b></div>" +
+    '<div class="roles">' +
+    titles
+      .map((r, j) =>
+        B(
+          "career" + j,
+          r + (level(g) < unlock[j] ? " · Lv " + unlock[j] : ""),
+          tab === j ? "" : "light",
+        ),
+      )
+      .join("") +
+    '</div><div class="wares">' +
+    g.staff.map((w, i) => (w.role === role ? card(w, i) : "")).join("") +
+    "</div><h4>" +
+    (locked
+      ? "Hiring opens at level " + unlock[tab]
+      : "Applicants · fee plus first day’s wage") +
+    '</h4><div class="wares">' +
+    applicants
+      .map((w, i) =>
+        w.role === role && !g.staff.some((v) => v.look === w.look)
+          ? card(w, i, true)
+          : "",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function plan() {
+  const cells = Array.from({ length: 35 }, (_, i) => {
+    const x = (i % 7) - 3,
+      z = 2 - Math.floor(i / 7),
+      k = g.fixtures.findIndex((f) => f.x === x && f.z === z);
+    if (k === -1)
+      return (
+        "<span>" + (i === 0 ? "Lift · G" : i === 1 ? "Entry" : "") + "</span>"
+      );
+    const f = g.fixtures[k],
+      a = catalog[f.type],
+      n = sum(f.bins.map((b) => b.n)),
+      cap = a.cap * f.bins.length;
+    return B(
+      "locate" + k,
+      (f.bins.length ? (kind(f) === "Any" ? "Oak" : kind(f)) : a.name) +
+        (cap ? "<br>" + n + "/" + cap : ""),
+      !cap ? "light" : n <= 1 ? "coral" : n < cap / 2 ? "amber" : "",
+    );
+  });
+  return (
+    '<div class="bar">' +
+    B("resume", "Back", "light") +
+    "<b>Shop plan · G</b>" +
+    B("lower", "B1 · " + g.boxes.filter((b) => b.basement).length + " boxes") +
+    '</div><div class="map">' +
+    cells.join("") +
+    '</div><p>Tap to focus · Mint stocked · Gold low · Coral almost empty</p><div class="racks">' +
+    Array.from({ length: g.racks }, (_, i) =>
+      B(
+        "rackview" + i,
+        "B1 · Rack " +
+          (i + 1) +
+          " · " +
+          Math.min(
+            6,
+            Math.max(0, g.boxes.filter((b) => b.basement).length - i * 6),
+          ) +
+          "/6",
+        "light",
+      ),
+    ).join("") +
+    "</div>"
+  );
+}
+function wardrobe() {
+  const w = g.staff[dressed];
+  return (
+    '<section class="fitting"><article>' +
+    B("staff", "Back", "light") +
+    "<h3>" +
+    esc(w.name) +
+    "</h3>Uniform studio · colors shared by the team" +
+    ["Full set", ...garments]
+      .map(
+        (part, k) =>
+          "<h4>" +
+          part +
+          '</h4><div class="bar">' +
+          fabric
+            .map((c, j) =>
+              B(
+                "wear" + (10 * k + j),
+                j
+                  ? '<span style="color:' +
+                      c +
+                      '">●</span> ' +
+                      (g.clothes.includes(j)
+                        ? (
+                            k
+                              ? w.outfit[k - 1] === j
+                              : w.outfit.every((n) => n === j)
+                          )
+                          ? "On"
+                          : "Wear"
+                        : level(g) < j + 3
+                          ? "Lv " + (j + 3)
+                          : "₱" + 100 * j)
+                  : "Off",
+                "light",
+                j > 1 && !g.clothes.includes(j) && level(g) < j + 3,
+              ),
+            )
+            .join("") +
+          "</div>",
+      )
+      .join("") +
+    "</article></section>"
+  );
+}
+function toggleLight() {
+  const k = Number(mode === "basement");
+  g.lamps[k] = !g.lamps[k];
+  sound(235, 0.045);
+  save();
+  draw();
+}
+
+const categories = [
+  "All categories",
+  "Dog Food",
+  "Cat Food",
+  "Wet Food",
+  "Treats",
+  "Vitamins",
+  "Grooming",
+  "Cat Litter",
+  "Toys",
+  "Accessories",
+];
+const filters = [
+  "All Products",
+  "Missing Stock",
+  "Low Stock",
+  "Newly Unlocked",
+  "Not on a Shelf",
+];
+function inventory(i: number) {
+  const rows = g.fixtures
+    .filter(sells)
+    .flatMap((f) =>
+      f.bins
+        .filter((b) => b.sku === i)
+        .map((b) => ({ n: b.n, cap: catalog[f.type].cap })),
+    );
+  const n = sum(rows.map((b) => b.n)),
+    cap = sum(rows.map((b) => b.cap));
+  const reserve = available(g, i) - n,
+    incoming =
+      sum(
+        g.pending.map(
+          (d) => d.skus.slice(d.done).filter((k) => k === i).length,
+        ),
+      ) * goods[i].size;
+  return {
+    n,
+    cap,
+    reserve,
+    incoming,
+    label: "Shelf " + n + " · Reserve " + reserve + " · Incoming " + incoming,
+  };
+}
+function filterCards() {
+  const cat = Number(
+      document.querySelector<HTMLSelectElement>("#category")?.value || 0,
+    ),
+    filter = Number(
+      document.querySelector<HTMLSelectElement>("#filter")?.value || 0,
+    );
+  goods.forEach((a, i) => {
+    const group =
+      i === 2
+        ? 4
+        : i < 5
+          ? (i % 3) + 1
+          : i < 7
+            ? 3
+            : i < 10
+              ? 4
+              : i < 12
+                ? 5
+                : i < 14
+                  ? 6
+                  : i === 14
+                    ? 7
+                    : i < 17
+                      ? 8
+                      : 9;
+    const { n, cap, reserve } = inventory(i);
+    const card = document
+      .getElementById("stock" + i)
+      ?.closest<HTMLElement>(".ware");
+    if (card)
+      card.hidden = !!(
+        (cat && cat !== group) ||
+        ![
+          true,
+          !n && !reserve,
+          n < Math.max(2, cap / 2),
+          licensed(g, i) && (a.level === level(g) || g.recent.includes(i)),
+          !cap,
+        ][filter]
+      );
+  });
+}
+ui.onchange = () => {
+  if (modal === "order") filterCards();
+};
+function licensePage() {
+  const requests = [
+    ...g.history.filter((h) => h.day !== g.day).flatMap((h) => h.reviews),
+    ...g.reviews,
+    ...g.trips,
+  ].flatMap((v) => v.list);
+  return (
+    '<div class="bar">' +
+    B("catalogBack", "Back to catalog", "light") +
+    money(g.cash) +
+    '</div><div class="wares">' +
+    collections
+      .map(
+        (a, i) =>
+          '<div class="ware"><b>' +
+          a.name +
+          " · Lv " +
+          a.level +
+          "</b><br>" +
+          a.ids.length +
+          " products · " +
+          requests.filter((w) => a.ids.includes(w.sku)).length +
+          " requests<br>" +
+          a.ids.map((k) => thumb(k, true)).join("") +
+          '<div style="clear:both">' +
+          a.ids.map((k) => goods[k].name).join(", ") +
+          "</div>" +
+          B(
+            "permit" + i,
+            g.licenses.includes(i) ? "Owned" : "License · " + money(a.fee),
+            "",
+            g.licenses.includes(i) || a.level > level(g) || a.fee > g.cash,
+          ) +
+          "</div>",
+      )
+      .join("") +
+    "</div>"
+  );
+}

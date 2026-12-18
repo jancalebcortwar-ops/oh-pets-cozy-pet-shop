@@ -1,3 +1,4 @@
+import { fabric } from "./team";
 import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
@@ -284,15 +285,17 @@ export function plant(p: N, x: number, z: number, y = 0) {
     ).rotation.z = -i * 0.32;
   shadow(p, x, z, 1, 0.78, y + 0.015);
 }
-export function person(p: N, id: number) {
+export function person(p: N, id: number, outfit?: number[]) {
   const root = node(p),
     body = node(root),
     skin = ["#ffca97", "#dc9066", "#ffdbb8"][id % 3],
     hair = [ink, "#9a5031", "#583539", "#c67a40"][id % 4],
-    shirt = [mint, pink, gold, "#83acd9"][id % 4];
+    dye = (k: number) => fabric[outfit?.[k] ?? 0],
+    shirt = dye(1) || [mint, pink, gold, "#83acd9"][id % 4];
   shadow(root, 0, 0, 1.35, 0.85);
   ball(body, 0, 0.78, 0, 0.67, 0.85, 0.49, shirt);
-  box(body, 0, 0.68, -0.229, 0.45, 0.45, 0.07, id ? shirt : milk);
+  box(body, 0, 0.68, -0.229, 0.45, 0.45, 0.07, dye(4) || (id ? shirt : milk));
+  if (dye(4)) paw(body, 0, 0.73, -0.28, 0.23, milk);
   if (!id) paw(body, 0, 0.73, -0.28, 0.26, pine);
   ball(body, 0, 1.47, 0, 1.04, 0.95, 0.89, skin);
   ball(body, 0, 1.65, 0.074, 1.12, 0.91, 0.94, hair);
@@ -321,21 +324,25 @@ export function person(p: N, id: number) {
     ball(body, i * 0.31, 1.34, -0.35, 0.124, 0.068, 0.06, "#f18a7c");
     const leg = node(body, i * 0.16, 0.52, 0),
       arm = node(body, i * 0.345, 1, 0);
-    ball(leg, 0, -0.18, 0, 0.24, 0.47, 0.26, "#46617a");
-    ball(leg, 0, -0.41, -0.045, 0.29, 0.21, 0.4, milk);
+    ball(leg, 0, -0.18, 0, 0.24, 0.47, 0.26, dye(2) || "#46617a");
+    ball(leg, 0, -0.41, -0.045, 0.29, 0.21, 0.4, dye(3) || milk);
     ball(arm, 0, -0.14, 0, 0.22, 0.4, 0.25, shirt);
     ball(arm, 0, -0.35, 0, 0.21, 0.23, 0.22, skin);
     limbs.push(leg, arm);
   }
   ball(body, 0, 1.31, -0.425, 0.1, 0.047, 0.03, ink);
-  if (!id || id % 3 === 1) {
-    ball(body, 0, 2, 0, 1.02, 0.39, 0.91, shirt);
-    ball(body, 0, 1.97, -0.38, 0.98, 0.105, 0.6, shirt);
+  if (outfit ? dye(0) : !id || id % 3 === 1) {
+    ball(body, 0, 2, 0, 1.02, 0.39, 0.91, dye(0) || shirt);
+    ball(body, 0, 1.97, -0.38, 0.98, 0.105, 0.6, dye(0) || shirt);
     paw(body, 0, 2.04, -0.46, 0.2, milk);
   }
   pack(root);
   return {
     root,
+    reach(a: number) {
+      limbs[1].rotation.x = a;
+      limbs[3].rotation.x = a * 0.85;
+    },
     walk(t: number, moving: boolean) {
       const a = moving ? Math.sin(t * 11) * 0.63 : 0;
       limbs.forEach(
@@ -343,5 +350,54 @@ export function person(p: N, id: number) {
       );
       body.position.y = Math.abs(a) * 0.12 + 0.014 * Math.sin(t * 3 + id);
     },
+  };
+}
+
+export function lighting(shop: N, lower: N) {
+  const windows = mat("#91d7dd"),
+    outside = mat("#92cfa9"),
+    bulb = mat("#fff1ac");
+  const switches = [shop, lower].map((p, i) => {
+    const plate = node(p, i ? -2.8 : -1.66, 1.87, 3.56, "switch0");
+    box(plate, 0, 0, 0, 0.54, 0.69, 0.11, pine);
+    box(plate, 0, 0, -0.07, 0.46, 0.61, 0.07, milk);
+    const lever = box(plate, 0, 0, -0.15, 0.29, 0.41, 0.15, gold);
+    return lever;
+  });
+  let glow = 1;
+  return (minutes: number, lights: boolean[], mode: string, dt: number) => {
+    const basement = mode === "basement",
+      hour = (minutes / 60) % 24;
+    const day =
+      mode === "menu"
+        ? 1
+        : basement
+          ? 0
+          : Math.max(0, Math.min(1, (hour - 5) / 5, (20 - hour) / 5));
+    const k = 1 - Math.exp(-dt * 4);
+    glow += (Number(lights[+basement]) - glow) * k;
+    switches.forEach(
+      (s, i) =>
+        (s.rotation.x += ((lights[i] ? 0.36 : -0.36) - s.rotation.x) * k),
+    );
+    sky.intensity += (0.29 + 0.25 * day + 0.34 * glow - sky.intensity) * k;
+    sun.intensity += (0.05 + 0.38 * day + 0.22 * glow - sun.intensity) * k;
+    sun.diffuse.g += (0.7 + 0.18 * day - sun.diffuse.g) * k;
+    sun.diffuse.b += (0.48 + 0.26 * day - sun.diffuse.b) * k;
+    const c = scene.clearColor;
+    c.r += (0.09 + 0.54 * day - c.r) * k;
+    c.g += (0.13 + 0.74 * day - c.g) * k;
+    c.b += (0.25 + 0.71 * day - c.b) * k;
+    windows.diffuseColor.set(
+      0.17 + 0.4 * day,
+      0.27 + 0.57 * day,
+      0.43 + 0.43 * day,
+    );
+    outside.diffuseColor.set(
+      0.11 + 0.46 * day,
+      0.22 + 0.59 * day,
+      0.33 + 0.33 * day,
+    );
+    bulb.emissiveColor.set(glow * 0.62, glow * 0.48, glow * 0.25);
   };
 }

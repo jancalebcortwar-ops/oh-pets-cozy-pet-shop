@@ -241,7 +241,20 @@ export type Phone = {
   route: Point[];
   progress: number;
 };
-export type Worker = { name: string; role: string; skill: number };
+export type Worker = {
+  name: string;
+  readonly role: string;
+  skill: number;
+  xp: number;
+  speed: number;
+  focus: number;
+  charm: number;
+  salary: number;
+  look: number;
+  trait: string;
+  outfit: number[];
+  zone: number;
+};
 export function fresh(name: string) {
   return {
     name,
@@ -259,6 +272,11 @@ export function fresh(name: string) {
     lowerCamera: { x: 0, y: 0, z: 1 },
     prices: goods.map((a) => a.price),
     log: ledger(),
+    recent: [] as number[],
+    lamps: [true, true],
+    licenses: [0, 1, 2],
+    logins: [] as string[],
+    clothes: [0, 1],
     staff: [] as Worker[],
     friends: [0, 0, 0, 0, 0, 0],
     awards: [] as string[],
@@ -316,10 +334,7 @@ export function order(g: Game, cart: number[]) {
     cart.length !== goods.length ||
     cart.some(
       (n, i) =>
-        !Number.isInteger(n) ||
-        n < 0 ||
-        n > 99 ||
-        (n && goods[i].level > level(g)),
+        !Number.isInteger(n) || n < 0 || n > 99 || (n && !licensed(g, i)),
     )
   )
     return false;
@@ -418,6 +433,7 @@ export function tomorrow(g: Game) {
   g.log = ledger();
   g.reviews = [];
   g.trips = [];
+  g.recent = [];
   g.minutes = 480;
   g.clean = false;
 }
@@ -595,4 +611,21 @@ export function reserve(g: Game, list: number[], who: number, prior?: Ticket) {
     }
     Object.assign(prior, tender(prior.total));
   } else if (list.length) g.queue.push(ticket(g, list, who));
+}
+
+export const collections = [
+  { name: "Dog food", ids: [0, 3], fee: 0 },
+  { name: "Cat food", ids: [1, 4], fee: 0 },
+  { name: "Starter treats", ids: [2], fee: 0 },
+  { name: "Wet food", ids: [5, 6], fee: 25000 },
+  { name: "Pet treats", ids: [7, 8, 9], fee: 30000 },
+  { name: "Vitamins", ids: [10, 11], fee: 45000 },
+  { name: "Grooming", ids: [12, 13], fee: 40000 },
+  { name: "Cat litter", ids: [14], fee: 30000 },
+  { name: "Toys & accessories", ids: [15, 16, 17, 18, 19], fee: 65000 },
+  { name: "Premium accessories", ids: [20, 21, 22, 23, 24, 25], fee: 85000 },
+  { name: "Premium food", ids: [26, 27], fee: 90000 },
+].map((a) => ({ ...a, level: goods[a.ids[0]].level }));
+export function licensed(g: Game, i: number) {
+  return g.licenses.some((k) => collections[k]?.ids.includes(i));
 }
