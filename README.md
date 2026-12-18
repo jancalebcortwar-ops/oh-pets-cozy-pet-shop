@@ -1,4 +1,4 @@
-# Oh! Pets: Cozy Pet Shop · v0.4
+# Oh! Pets: Cozy Pet Shop · v0.5
 
 A single-player landscape management sim built with Babylon.js, TypeScript and Vite. Models, signs, packaging, sounds and music are procedural. Fredoka and Nunito are bundled via Fontsource. No payment or banking service is involved.
 
@@ -13,14 +13,28 @@ A single-player landscape management sim built with Babylon.js, TypeScript and V
 7. Confirm exact or simulated digital payment, or open the cash drawer. Tap coins and notes to count out change. Use **Undo**, **Reset** and **Give change**. Mistakes are correctable. The till stays open between customers. Use **Exit Till** to return.
 8. Tap **Close shop**, finish any shoppers still inside, then return to management for the report. Unsold inventory carries forward. The daily ₱25 operating charge, training, prepaid wages and cost of sold units affect profit. Buying furniture is a capital expense outside operating profit.
 
+## Planning, lighting and supplies
+
+Open **Plan** while managing or editing. Tiles follow the actual sales floor. Tap one to center it or choose a B1 rack to change floors. Shelf counts are units on display over capacity. Coral means almost empty, gold means low, and mint means stocked. Edit keeps the current view. The reticle recenters it.
+
+Tap the gold switch beside the doors or use **Light**. Ground and B1 remember separate settings. Daylight fades toward evening, and B1 relies on electric lighting.
+
+In **Wholesaler**, use both dropdowns to narrow the cards. The stock filter selects matching cards when applied, and their counts continue updating while you shop. **Fill Cart** suggests boxes across the catalog, taking reserves and incoming deliveries into account. It leaves larger manual quantities intact. Review the total before ordering. B1 capacity counts rack spaces, with extra cartons available in Inventory.
+
+**Licenses** shows actual shopping requests from stored days and current visits. The starter dog, cat and treat lines are free. Other collections need a one-time purchase at the listed level. Buying rights does not order goods. Like furniture, licenses and clothes are purchases outside daily operating profit.
+
+The storefront offers seven optional rewards, one per local calendar date. Skipped days keep your place. The track ends after the seventh claim.
+
 ## Staff and progression
 
-Each 100 XP raises your level. The catalog shows unlock requirements. Use **Staff** to hire, cycle assignments, train, rename or dismiss workers. The first shift is paid on hiring and subsequent shifts at the start of each day. Manual till sessions take control from the cashier. During shelf work the business clock, shoppers and workers pause so your stock counts stay stable.
+Every 100 XP earns a shop level. At level 5 open **Staff**, compare applicants by profession and confirm a fee plus the first shift. Subsequent shifts are prepaid when starting each day. Fees count as operating expenses. Employees keep their profession, earn skill progress up to level 5 and can train for ₱200. Speed and focus affect work pace. Cashier charm helps shop rating.
 
-- **Cashier** processes queued purchases outside manual Till mode.
-- **Restocker** moves available cartons to displays. **Stockroom** moves them to storage racks. Use reverse stocking to bring reserves back out.
-- **Cleaner** sweeps the floor. You can also clean it yourself in Notebook.
-- At level 4, a **Groomer** with a grooming station can handle up to three basic appointments per day. Each pays ₱200.
+- **Cashier** walks to the register, scans each item and handles payment. There is one till. Use **Assign Till** to put a backup on duty. Entering **Till** gives you control until you exit. Automatic service earns no manual combo bonus.
+- **Stocker** carries staged cartons to displays. **Janitor** sweeps when the floor needs cleaning. Use **Change area** for all aisles, west or east. Manual shelf work pauses shoppers and staff.
+- At level 6 a **Stockroom Clerk** moves reserve cartons up when staging has space. **Change floor** assigns them to fill ground-floor storage racks instead.
+- At levels 7 and 8 a **Security Guard** patrols and helps rating during staffed checkout, and a **Manager** checks displays and improves team pace. These are simple support roles.
+- From level 9 a **Groomer** with a grooming station can handle up to three appointments per day at ₱200 each. Existing groomers retain their jobs.
+- **Wardrobe** previews a full set or individual colors for cap, shirt, trousers, shoes and apron. Basic green is free. Purchased colors are shared by the team. Choose **Off** to restore the underlying clothes.
 
 A regular’s visits improve the chance of a tip. Buy enough compatible stock before raising prices. Shoppers can refuse overpriced items, and wages and daily expenses continue to affect your balance. No loans or bankruptcy recovery are implemented.
 
@@ -42,7 +56,7 @@ Buy a **Packing bench** in Edit before accepting calls. Check **Notebook** to ac
 
 ## Saves
 
-One local shop per browser origin. Important transactions save to `ohpets.v4`. Settings use `ohpets.options`. If v4 is absent, Continue reads `ohpets.v3` first and falls back to `ohpets.v1`. Neither old key is deleted. V3 fixtures, money, XP, employees, stock, daily ledger, checkout tickets and paid order progress carry forward. Existing accepted phone orders stay reserved until level 10. Old versions only stored aggregate order income, so earlier individual reviews and order records cannot be reconstructed.
+One local shop per browser origin. Important transactions save to `ohpets.v5`. Settings use `ohpets.options`. If v5 is absent, Continue checks `ohpets.v4`, then `ohpets.v3`, then `ohpets.v1`. These original keys are left intact. V4 employees retain names, jobs, skill and wages, including employees hired below level 5. Previously level-unlocked collections are granted for free. New saves include staff stats and outfits, lights, licenses and calendar claims. V3 fixtures, money, XP, employees, stock, daily ledger, checkout tickets and paid order progress carry forward. Existing accepted phone orders stay reserved until level 10. Old versions only stored aggregate order income, so earlier individual reviews and order records cannot be reconstructed.
 
 V4 saves include floor cameras, in-transit deliveries, shopping lists, reserved baskets, feedback history, collected and packed items and courier progress. Customers can resume from the entrance or queue instead of the exact walking position. Use **Replace save** only to start over. Clearing site storage deletes saves.
 
@@ -52,7 +66,7 @@ Use Node.js 24 and npm. Run `npm ci` and `npm run dev`. For a phone on a trusted
 
 - `npm test` runs the simulation tests.
 - `npm run build` runs TypeScript and builds `dist/`.
-- After building, install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to a local executable. Run `npm run smoke` for the landscape Chromium test. It starts its own preview on port 4186. Run `npm run smoke:update` for the v0.4 regression suite on port 4189. Run `node tests/browser/feedback.mjs` for the recommendation and history test on port 4195. Screenshots go to `test-results/`.
+- After building, install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to a local executable. Run `npm run smoke` for the landscape Chromium test. It starts its own preview on port 4186. Run `npm run smoke:update` for the v0.4 regression suite on port 4189. Run `node tests/browser/feedback.mjs` for the recommendation and history test on port 4195. Run `node tests/browser/team.mjs` for v0.5 management and checkout on port 4196. Screenshots go to `test-results/`.
 - `npm run preview` serves the current build for manual review. Restart it after rebuilding.
 
 In repository Settings → Pages, choose **GitHub Actions**. The existing Publish Oh Pets workflow tests, builds and deploys on pushes to main or manual dispatch. The project base is in `vite.config.ts`.
@@ -63,6 +77,7 @@ In repository Settings → Pages, choose **GitHub Actions**. The existing Publis
 
 - `game.ts` contains the append-only product and fixture catalogs, grid routing, centavo ledger, inventory and save migration. Keep catalog indices stable when adding collections.
 - `art.ts`, `street.ts`, `shop.ts` and `till.ts` build the original 3D scenes.
+- `team.ts` manages applicants, employee progression, licenses, login rewards and the v4 upgrade.
 - `life.ts` and `office.ts` manage customer movement, staff, missions and orders.
 - `camera.ts`, `sound.ts` and `main.ts` handle gestures, audio, UI, save lifecycle and scene transitions.
 

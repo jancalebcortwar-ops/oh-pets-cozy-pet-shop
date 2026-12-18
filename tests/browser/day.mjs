@@ -29,7 +29,7 @@ try {
     await p.tap("#" + id);
   };
   const state = () =>
-    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v4")));
+    p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v5")));
   await click("new");
   await click("start");
   await click("back");
@@ -68,7 +68,7 @@ try {
   await touch("touchMove", [335, 300], [565, 300]);
   await touch("touchEnd");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v4")).camera.z > 1,
+    () => JSON.parse(localStorage.getItem("ohpets.v5")).camera.z > 1,
   );
   const camera = (await state()).camera;
   assert.notEqual(camera.x, 0);
@@ -84,7 +84,7 @@ try {
   const hold = async (y, n) => {
     await touch("touchStart", [560, y]);
     await p.waitForFunction(
-      (n) => JSON.parse(localStorage.getItem("ohpets.v4")).log.stocked >= n,
+      (n) => JSON.parse(localStorage.getItem("ohpets.v5")).log.stocked >= n,
       n,
       { timeout: 30000 },
     );
@@ -167,14 +167,14 @@ try {
     day: 4,
     phase: "Morning",
     cash: 12345,
-    xp: 120,
+    xp: 400,
     stock: [6, 0, 0],
     sold: [0, 0, 0],
     hand: 1,
   };
   await p.goto("about:blank");
   await p.addInitScript((old) => {
-    localStorage.removeItem("ohpets.v4");
+    localStorage.removeItem("ohpets.v5");
     localStorage.setItem("ohpets.v1", JSON.stringify(old));
   }, old);
   await p.goto("http://localhost:4186/oh-pets-cozy-pet-shop/");
@@ -188,7 +188,8 @@ try {
     old,
   );
   await click("staff");
-  await click("hire");
+  p.once("dialog", (d) => d.accept());
+  await click("recruit0");
   await click("resume");
   await click("toggle");
   await click("till");
@@ -197,7 +198,7 @@ try {
   assert.equal((await state()).log.served, 0);
   await click("back");
   await p.waitForFunction(
-    () => JSON.parse(localStorage.getItem("ohpets.v4")).log.served > 0,
+    () => JSON.parse(localStorage.getItem("ohpets.v5")).log.served > 0,
     null,
     { timeout: 60000 },
   );

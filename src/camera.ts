@@ -42,7 +42,7 @@ export function controls(
     const v = view();
     if (b) v.z = clamp((v.z * gap()) / b, 0.82, 1.64);
     else if (fingers.size === 1 && !drag(x, y)) {
-      v.x = clamp(v.x - ((x - a[0]) * 8) / innerHeight / v.z, -3, 3);
+      v.x = clamp(v.x - ((x - a[0]) * 8) / innerHeight / v.z, -4.8, 4.8);
       v.y = clamp(v.y + ((y - a[1]) * 7) / innerHeight / v.z, -1.75, 1.5);
     }
   };
@@ -68,6 +68,7 @@ export function controls(
     }
   };
 }
+const aim = new V(0, 1, 0);
 export function frame(
   mode: string,
   v: ReturnType<typeof home>,
@@ -100,7 +101,8 @@ export function frame(
         : 0.71 / v.z;
   const k = 1 - Math.exp(-dt * 10);
   cam.position.copyFrom(V.Lerp(cam.position, pos, k));
-  cam.setTarget(V.Lerp(cam.getTarget().clone(), target, k));
+  V.LerpToRef(aim, target, k, aim);
+  cam.setTarget(aim);
   cam.fov +=
     (Math.max(f, 2 * Math.atan((Math.tan(f / 2) * 1.7) / aspect)) - cam.fov) *
     k;

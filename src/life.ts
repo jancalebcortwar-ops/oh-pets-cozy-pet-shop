@@ -38,8 +38,8 @@ import { scene, cam } from "./art";
 export { names };
 const shopperLimit = 2;
 const world = (p: Point) => new V(p.x * X, 0, p.z * Z);
-export function walker(n: N, id: number) {
-  const model = person(n, id),
+export function walker(n: N, id: number, outfit?: number[]) {
+  const model = person(n, id, outfit),
     root = model.root;
   root.scaling.setAll(0.85 + (id % 4) * 0.035);
   let tile: Point = entry,
@@ -57,6 +57,10 @@ export function walker(n: N, id: number) {
       tile = p;
       root.position.copyFrom(world(p));
       route = [];
+    },
+    halt() {
+      route = [];
+      root.position.copyFrom(world(tile));
     },
     busy: () => !!route.length,
     step(dt: number, t: number, speed = 2.6) {
@@ -80,6 +84,11 @@ function guest(p: N, i: number) {
   box(basket, 0, 0, 0, 0.58, 0.27, 0.36, mint);
   for (const x of [-0.2, 0, 0.2])
     box(basket, x, 0, -0.19, 0.06, 0.17, 0.02, milk);
+  for (const side of [-1, 1]) {
+    box(basket, side * 0.26, 0.23, 0, 0.04, 0.22, 0.04, wood);
+    box(basket, 0, 0.13, side * 0.18, 0.61, 0.05, 0.05, milk);
+  }
+  box(basket, 0, 0.34, 0, 0.55, 0.05, 0.05, wood);
   box(eco, 0, 0.05, 0, 0.48, 0.51, 0.28, milk);
   paw(eco, 0, 0.06, -0.15, 0.32, mint);
   for (const x of [-0.14, 0.14]) box(eco, x, 0.37, 0, 0.04, 0.23, 0.05, wood);
