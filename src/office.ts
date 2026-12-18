@@ -1,3 +1,6 @@
+import { stations } from "./game";
+import { counters, laneQueue } from "./game";
+import { wipe, styles, type Patch } from "./daily";
 import { incoming, cancel, list } from "./orders";
 import {
   type Game,
@@ -50,7 +53,9 @@ export function office(
     "<h3>" +
     esc(g.name) +
     "</h3>" +
-    B("clean", g.clean ? "Floor clean" : "Sweep floor", "light", g.clean) +
+    "<p>Cleanliness · " +
+    (100 - 10 * g.dirt.length) +
+    "% · Tap dirt to mop</p>" +
     (level(g) < 10
       ? ""
       : "<h4>Phone orders</h4>" +
@@ -121,7 +126,6 @@ export function manage(g: Game, id: string, say: (s: string) => void) {
     w.name = prompt("Employee name", w.name)?.trim().slice(0, 20) || w.name;
   else if (id.startsWith("fire") && w && confirm("Dismiss " + w.name + "?"))
     g.staff.splice(i, 1);
-  else if (id === "clean") g.clean = true;
   else if (id === "accept" && o) o.accepted = true;
   else if (id === "decline") cancel(g);
   else if (id.startsWith("task")) {
@@ -159,7 +163,7 @@ function worker(p: N, w: Worker) {
     action: undefined as ReturnType<typeof transaction> | undefined,
     layout: "",
     outfit: w.outfit.join(),
-    cleaning: false,
+    patch: undefined as Patch | undefined,
   };
 }
 const team = new Map<Worker, ReturnType<typeof worker>>();
@@ -250,7 +254,9 @@ export function staffTick(
   t: number,
   mode: string,
   lower: N,
-  q: Ticket | undefined,
+  ready: (lane: number) => Ticket | undefined,
+  manual: number,
+  protectedPatch: Patch | undefined,
   settle: (q: Ticket, auto: boolean) => void,
 ) {
   let changed = incoming(g, dt) || false;
@@ -268,7 +274,16 @@ export function staffTick(
   const layout = g.fixtures
     .map((f) => [f.x, f.z, f.r, f.type].join())
     .join("|");
+  const desks = stations(g);
+  const finishing =
+    g.phase === "Closing" &&
+    !g.queue.length &&
+    !g.trips.length &&
+    !g.departures.length;
   for (const w of g.staff) {
+    const lane = desks.indexOf(w);
+    const q = lane < 0 ? undefined : ready(lane);
+    const handoff = mode === "till" && lane === manual;
     const area = (f: Fixture) => !w.zone || (w.zone === 1 ? f.x < 0 : f.x >= 0);
     const clerk = w.role === "Stockroom" && !w.zone;
     if (
@@ -300,19 +315,14 @@ export function staffTick(
         a.layout = layout;
         actor.halt();
         a.job = undefined;
-        a.cleaning = false;
+        a.patch = undefined;
         a.box = undefined;
         a.load.setEnabled(false);
         a.pet?.dispose();
         a.pet = undefined;
       }
     }
-    if (
-      a.action &&
-      (mode === "till" ||
-        q !== a.action.q ||
-        g.staff.find((v) => v.role === "Cashier") !== w)
-    ) {
+    if (a.action && (handoff || q !== a.action.q || lane < 0)) {
       a.action.props.dispose();
       a.action = undefined;
     }
@@ -326,7 +336,7 @@ export function staffTick(
       ) {
         a.load.setEnabled(false);
         a.box =
-          groundCount(g) < groundLimit
+          !finishing && groundCount(g) < groundLimit
             ? g.boxes.find((b) => b.basement)
             : undefined;
         actor.model.walk(t, false);
@@ -379,21 +389,24 @@ export function staffTick(
       if (!a.box || !g.boxes.includes(a.box) || a.box.basement) {
         a.load.setEnabled(false);
         a.job = undefined;
-        a.box = g.boxes.find(
-          (b) =>
-            !b.basement &&
-            ![...team.values()].some(
-              (other) => other !== a && other.box === b,
-            ) &&
-            g.fixtures.some(
-              (f) =>
-                targetShelf(f) &&
-                fits(f, b.sku) &&
-                f.bins.some(
-                  (c) => !c.n || (c.sku === b.sku && c.n < catalog[f.type].cap),
+        a.box = finishing
+          ? undefined
+          : g.boxes.find(
+              (b) =>
+                !b.basement &&
+                ![...team.values()].some(
+                  (other) => other !== a && other.box === b,
+                ) &&
+                g.fixtures.some(
+                  (f) =>
+                    targetShelf(f) &&
+                    fits(f, b.sku) &&
+                    f.bins.some(
+                      (c) =>
+                        !c.n || (c.sku === b.sku && c.n < catalog[f.type].cap),
+                    ),
                 ),
-            ),
-        );
+            );
         activity.set(w, a.box ? "Fetching box" : "Waiting for stock");
         if (a.box && !actor.routeTo(g, { x: -3, z: 2 }))
           actor.routeTo(g, entry);
@@ -431,43 +444,58 @@ export function staffTick(
       } else a.job = undefined;
       continue;
     }
-    if (w.role === "Cleaner" || w.role === "Security" || w.role === "Manager") {
-      const cleaning = w.role === "Cleaner" && !g.clean;
-      if ((a.wait -= dt * pace) > 0) {
-        if (cleaning && a.cleaning) {
-          a.broom.rotation.z = 0.45 * Math.sin(t * 6);
-          actor.model.reach(0.7);
-        }
+    if (w.role === "Cleaner") {
+      const target = g.dirt.find(
+        (d) =>
+          (!finishing || a.patch === d) &&
+          d !== protectedPatch &&
+          (!w.zone || (w.zone === 1 ? d.x < 0 : d.x >= 0)) &&
+          ![...team.values()].some((other) => other !== a && other.patch === d),
+      );
+      if (!target) {
+        a.patch = undefined;
+        activity.set(w, "Waiting for cleaning tasks");
         continue;
       }
-      if (a.cleaning === false && a.job && w.role !== "Cleaner") {
+      if (a.patch !== target) {
+        if (actor.routeTo(g, target)) a.patch = target;
+        activity.set(w, "Fetching mop");
+        continue;
+      }
+      activity.set(w, "Mopping · " + styles[target.style]);
+      a.broom.rotation.z = 0.5 * Math.sin(t * 6);
+      actor.model.reach(0.8);
+      if ((a.wait -= dt * pace) <= 0) {
+        a.wait = 0.24;
+        if (wipe(g, target, target.bits & -target.bits)) {
+          practice(w, 16);
+          a.patch = undefined;
+          changed = true;
+        }
+      }
+      continue;
+    }
+    if (w.role === "Security" || w.role === "Manager") {
+      if ((a.wait -= dt * pace) > 0) continue;
+      if (a.job) {
         practice(w, 2);
         changed = true;
       }
-      if (cleaning && a.cleaning) {
-        g.clean = true;
-        practice(w, 16);
-        changed = true;
-      }
-      a.cleaning = !g.clean && w.role === "Cleaner";
       activity.set(
         w,
-        a.cleaning
-          ? "Sweeping"
-          : w.role === "Manager"
-            ? "Checking displays"
-            : "Patrolling",
+        w.role === "Manager" ? "Checking displays" : "Patrolling",
       );
       const destinations = g.fixtures.filter((f) => area(f) && f.bins.length);
-      const f = destinations[Math.floor(Math.random() * destinations.length)];
-      a.job = f;
-      actor.routeTo(g, f ? front(f, f.r) : entry);
+      a.job = destinations[Math.floor(Math.random() * destinations.length)];
+      actor.routeTo(g, a.job ? front(a.job, a.job.r) : entry);
       a.wait = 3;
       continue;
     }
     const cashier = w.role === "Cashier";
-    const f = g.fixtures.find((f) => kind(f) === (cashier ? "Till" : "Groom"));
-    if (!f || (cashier && g.staff.find((v) => v.role === "Cashier") !== w)) {
+    const f = cashier
+      ? counters(g)[lane]
+      : g.fixtures.find((f) => kind(f) === "Groom");
+    if (!f || (cashier && lane < 0)) {
       if (a.job) {
         actor.halt();
         actor.routeTo(g, entry);
@@ -505,21 +533,23 @@ export function staffTick(
         actor.model.walk(t, true);
         continue;
       }
-      if (mode === "till" || !q) {
-        activity.set(
-          w,
-          mode === "till" ? "Manual handoff" : "Waiting for customers",
-        );
+      if (handoff || !q) {
+        activity.set(w, handoff ? "Manual handoff" : "Waiting for customers");
         continue;
       }
       a.action ??= transaction(p, f, q);
-      const status = a.action.run(dt * pace, t, w, actor);
+      const status = a.action.run(
+        dt * pace * (f.type === 20 ? 1.7 : 1),
+        t,
+        w,
+        actor,
+      );
       if (status) changed = true;
       if (status >= 2) {
         a.action.props.dispose();
         a.action = undefined;
       }
-      if (status === 3 && g.queue[0] === q) {
+      if (status === 3 && laneQueue(g, lane)[0] === q) {
         practice(w, 7);
         settle(q, true);
         g.rating = Math.min(
@@ -533,7 +563,7 @@ export function staffTick(
     }
     if ((a.wait -= dt * pace) > 0) continue;
     a.wait = 2 / w.skill;
-    if (g.phase === "Open" && g.log.appointments < 3) {
+    if ((g.phase === "Open" || a.pet) && g.log.appointments < 3) {
       if (!a.pet) {
         const dog = (a.pet = node(p, f.x * 1.59, 1.16, f.z * 1.46));
         ball(dog, 0, 0.22, 0, 0.57, 0.51, 0.49, milk);
@@ -568,4 +598,16 @@ export function wages(g: Game) {
     g.log.wages += w.salary;
     g.cash -= w.salary;
   }
+}
+
+export function finishingTasks(g: Game) {
+  return g.staff.some((w) => {
+    const a = team.get(w);
+    return (
+      a &&
+      (a.pet ||
+        (a.box && g.boxes.includes(a.box)) ||
+        (a.patch && g.dirt.includes(a.patch)))
+    );
+  });
 }

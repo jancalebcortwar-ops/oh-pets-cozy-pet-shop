@@ -270,13 +270,15 @@
       <div id="meter"><div id="progress"></div></div>
       <div id="stage" role="status">Preparing your pet shop… 0%</div>
       <button id="retry" hidden onclick="location.reload()">Retry</button
-      ><small>v0.6</small>
+      ><small>v0.7</small>
     </div>
     <script>
       try {
         if (
-          JSON.parse(localStorage.getItem("ohpets.options"))?.reducedEffects ===
-          "On"
+          JSON.parse(
+            localStorage.getItem("ohpets.options7") ??
+              localStorage.getItem("ohpets.options"),
+          )?.reducedEffects === "On"
         )
           document.getElementById("boot").classList.add("quiet");
       } catch {}

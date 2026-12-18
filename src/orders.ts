@@ -10,7 +10,7 @@ import {
   goods,
   available,
   groundLimit,
-  fresh,
+  legacyShop as fresh,
   sum,
   type Phone,
   type Game,
@@ -121,7 +121,7 @@ export function seal(g: Game, f: Fixture) {
     kind(f) !== "Pack"
   )
     return false;
-  const route = path(g.fixtures, entry, front(f, f.r));
+  const route = path(g.fixtures, entry, front(f, f.r), g.wing);
   if (!route) return false;
   o.route = [{ x: entry.x, z: 3.85 }, entry, ...route];
   o.sealed = true;

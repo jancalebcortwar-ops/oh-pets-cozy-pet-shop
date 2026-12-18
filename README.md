@@ -1,8 +1,8 @@
-# Oh! Pets: Cozy Pet Shop · v0.6
+# Oh! Pets: Cozy Pet Shop · v0.7 development
 
 A single-player landscape management sim built with Babylon.js, TypeScript and Vite. Models, signs, packaging, sounds and music are procedural. Fredoka and Nunito are bundled via Fontsource. No payment or banking service is involved.
 
-[View the V0.5 and V0.6 gameplay comparisons](docs/README.md)
+[Review V0.7 gameplay screenshots](docs/v07/README.md) · [View the V0.5 and V0.6 gameplay comparisons](docs/README.md)
 
 ## Opening the shop
 
@@ -12,14 +12,22 @@ In **Settings**, choose Low for lighter models, smaller textures, fewer street d
 
 ## First morning
 
-1. Start a new shop with ₱15,000. Choose **Start Day** on the storefront. You manage the shop directly. Drag the room to pan, pinch to zoom, or use the crosshair to recenter.
-2. Choose **Edit**, pick the Oak shelf, and confirm the green preview. Pick a Basic till and confirm. These two suggested locations work together. You can also tap a floor tile or drag the preview and rotate it. Red means occupied, blocked access or an invalid queue. Keep two clear tiles on the customer side of the till. There is one checkout per shop.
+1. Start with ₱1,000, a free movable regular counter and the Dog Food license. Choose **Start Day** on the storefront. You manage the shop directly. Drag the room to pan, pinch to zoom, or use the crosshair to recenter.
+2. Choose **Edit**, pick **Puppy pantry** for ₱150 and confirm the green preview. You can also tap a floor tile or drag the preview and rotate it. Red means occupied, blocked access or an invalid queue. Keep two clear tiles on the customer side of the till. Queue spaces must be separate. The free till cannot be sold.
 3. Tap a placed fixture in Edit to move it for free or sell for 75%. Moving preserves stock. Selling sends it back to cartons. **Done** returns to management. Layout changes are available during morning prep.
-4. In **Wholesaler**, tap + on Pup Crunch, then **Order**. Each box contains six items. Use **Price** to change selling prices in pesos. Customers may skip expensive items. Wholesale is the only product purchase charge.
+4. In **Wholesaler**, tap + on Pup Crunch, then **Order**. The first six-unit Pup Crunch box costs ₱540, leaving ₱310. Selling all six at ₱160 brings in ₱960. Use **Price** to change selling prices in pesos. Customers may skip expensive items. Wholesale is the only product purchase charge.
 5. Wait for the delivery worker to deposit your first box. Tap it on the left or open **Boxes**. Press and hold one shelf row. Release to stop. Hold another row when the first is full. The top arrows change boxes and the bottom controls select shelves and rows. Tap **Stocking** to reverse the direction and return goods to boxes for free. Storage racks are for reserves. Customers only buy from display shelves.
 6. Tap **Open shop**. Choose **Till** and wait for a shopper. Tap individual packages on the belt. As each is scanned another can move up. Quick scans build an optional combo. Only the best tier pays, once the sale completes.
 7. Confirm exact or simulated digital payment, or open the cash drawer. Tap the 3D compartments to count out change. The five banknotes are in the rear row and the eight coins are in front. **Keypad** toggles an accessible alternative. Both inputs go to the same change tray. Use **Undo**, **Reset** and **Give change**. Mistakes are correctable. The till stays open between customers. Use **Exit Till** to return.
-8. Tap **Close shop**, finish any shoppers still inside, then return to management for the report. Unsold inventory carries forward. The daily ₱25 operating charge, training, prepaid wages and cost of sold units affect profit. Buying furniture is a capital expense outside operating profit.
+8. At 21:00 the sign changes automatically. To close earlier tap **Close shop**. In either case, finish any shoppers still inside, then return to management for the report. Unsold inventory carries forward. The daily ₱25 operating charge, training, prepaid wages and cost of sold units affect profit. Ground lighting costs ₱1.20 per simulated hour and B1 costs ₱0.60. Wages are prepaid. Electricity and the daily charge settle once. Furniture, licenses and expansions count as cash spending outside operating profit. Inventory becomes an expense when sold or used for dog care. Scroll to see customer feedback and the cash reconciliation. **End the Day** advances to the next storefront.
+
+## Around the shop
+
+- Tap footprints, spills or litter and swipe across the marks. **Done** keeps partial coverage. Janitors work on other spots during manual cleaning. Disable new dirt in Settings.
+- Choose **Adopt** or open Mina’s letter. Name the dog, then tap the dog or **Care** to feed, water, play or pet by swiping. Feeding takes one dry dog food unit from a delivered box. Keep some off the shelf. A content pup shortens the minimum visit interval by 10%. The dog can wear a mint collar. Place a cushion and dishes in Edit after adoption.
+- In **Missions**, claim daily awards and lifetime goals. Completed awards carry over. **Mail** shares the storefront login track and offers gifts after 7, 14, 30 and 60 completed days. Optional lighting jobs earn 3 XP once per phase.
+- During morning preparation use **Edit → Expand Shop**. The preview highlights two extra columns to the right. The four upgrades require levels 5, 10, 15 and 20. Confirm each purchase separately. Use Plan or drag to see the new space.
+- Buy an optional **Express Lane** for ₱1,000 from level 5. Shoppers choose a short queue, favor staffed counters and use Express to break ties. Staff process Express tickets at 1.7 times normal speed. Tap any register, or use the lane selector in Till. Manual payments always require the usual steps.
 
 ## Planning, lighting and supplies
 
@@ -29,7 +37,7 @@ Tap the gold switch beside the doors or use **Light**. Ground and B1 remember se
 
 In **Wholesaler**, use both dropdowns to narrow the cards. The stock filter selects matching cards when applied, and their counts continue updating while you shop. **Fill Cart** suggests boxes across the catalog, taking reserves and incoming deliveries into account. It leaves larger manual quantities intact. Review the total before ordering. B1 capacity counts rack spaces, with extra cartons available in Inventory.
 
-**Licenses** shows actual shopping requests from stored days and current visits. The starter dog, cat and treat lines are free. Other collections need a one-time purchase at the listed level. Buying rights does not order goods. Like furniture, licenses and clothes are purchases outside daily operating profit.
+**Licenses** shows actual shopping requests from stored days and current visits. Only Dog Food is included in a new game. Cat food becomes purchasable at level 2 and treats at level 3. License cards list the compatible display to buy separately. Other collections need a one-time purchase at the listed level. Buying rights does not order goods. Like furniture, licenses and clothes are purchases outside daily operating profit.
 
 The storefront offers seven optional rewards, one per local calendar date. Skipped days keep your place. The track ends after the seventh claim.
 
@@ -37,14 +45,14 @@ The storefront offers seven optional rewards, one per local calendar date. Skipp
 
 Every 100 XP earns a shop level. At level 5 open **Staff**, compare applicants by profession and confirm a fee plus the first shift. Subsequent shifts are prepaid when starting each day. Fees count as operating expenses. Employees keep their profession, earn skill progress up to level 5 and can train for ₱200. Speed and focus affect work pace. Cashier charm helps shop rating.
 
-- **Cashier** walks to the register, scans each item and handles payment. There is one till. Use **Assign Till** to put a backup on duty. Entering **Till** gives you control until you exit. Automatic service earns no manual combo bonus.
+- **Cashier** walks to the register, scans each item and handles payment. Cashiers staff counters in roster order. **Next counter** rotates a cashier to another station, swapping assignments if needed. Entering **Till** gives you control until you exit. Automatic service earns no manual combo bonus.
 - **Stocker** carries staged cartons to displays. **Janitor** sweeps when the floor needs cleaning. Use **Change area** for all aisles, west or east. Manual shelf work pauses shoppers and staff.
 - At level 6 a **Stockroom Clerk** moves reserve cartons up when staging has space. **Change floor** assigns them to fill ground-floor storage racks instead.
 - At levels 7 and 8 a **Security Guard** patrols and helps rating during staffed checkout, and a **Manager** checks displays and improves team pace. These are simple support roles.
 - From level 9 a **Groomer** with a grooming station can handle up to three appointments per day at ₱200 each. Existing groomers retain their jobs.
 - **Wardrobe** previews a full set or individual colors for cap, shirt, trousers, shoes and apron. Basic green is free. Purchased colors are shared by the team. Choose **Off** to restore the underlying clothes.
 
-A regular’s visits improve the chance of a tip. Buy enough compatible stock before raising prices. Shoppers can refuse overpriced items, and wages and daily expenses continue to affect your balance. No loans or bankruptcy recovery are implemented.
+A regular’s visits improve the chance of a tip. Buy enough compatible stock before raising prices. Shoppers can refuse overpriced items, and wages and daily expenses continue to affect your balance. When out of stock with no incoming boxes and less than ₱690 during prep, use the optional Wholesaler advance. It brings cash to ₱690 at zero interest. Closing cash above ₱690 automatically pays down the balance. Only one advance can be outstanding.
 
 ## Customer feedback
 
@@ -64,7 +72,7 @@ Buy a **Packing bench** in Edit before accepting calls. Check **Notebook** to ac
 
 ## Saves
 
-V0.6 uses the existing V0.5 format and save key with no conversion. One local shop per browser origin. Important transactions save to `ohpets.v5`. Settings use `ohpets.options`. If v5 is absent, Continue checks `ohpets.v4`, then `ohpets.v3`, then `ohpets.v1`. These original keys are left intact. V4 employees retain names, jobs, skill and wages, including employees hired below level 5. Previously level-unlocked collections are granted for free. New saves include staff stats and outfits, lights, licenses and calendar claims. V3 fixtures, money, XP, employees, stock, daily ledger, checkout tickets and paid order progress carry forward. Existing accepted phone orders stay reserved until level 10. Old versions only stored aggregate order income, so earlier individual reviews and order records cannot be reconstructed.
+V0.7 saves to `ohpets.v7` and writes preferences to `ohpets.options7`. On first launch it reads V0.6 from `ohpets.v5` and defaults to existing `ohpets.options`. The old keys are retained. After creating a V0.7 copy, later alpha progress is independent. Migrated shops retain money, stock, existing displays, staff and licensed items. An older day already in progress has incomplete cash-flow history, which the receipt flags. Use **Settings → Export** to keep a private JSON copy. Import and reset require confirmation and keep one previous local backup at `ohpets.v7.backup`. If v5 is absent, Continue checks `ohpets.v4`, then `ohpets.v3`, then `ohpets.v1`. These original keys are left intact. V4 employees retain names, jobs, skill and wages, including employees hired below level 5. Previously level-unlocked collections are granted for free. New saves include staff stats and outfits, lights, licenses and calendar claims. V3 fixtures, money, XP, employees, stock, daily ledger, checkout tickets and paid order progress carry forward. Existing accepted phone orders stay reserved until level 10. Old versions only stored aggregate order income, so earlier individual reviews and order records cannot be reconstructed.
 
 V4 saves include floor cameras, in-transit deliveries, shopping lists, reserved baskets, feedback history, collected and packed items and courier progress. Customers can resume from the entrance or queue instead of the exact walking position. Use **Replace save** only to start over. Clearing site storage deletes saves.
 
@@ -75,10 +83,11 @@ Use Node.js 24 and npm. Run `npm ci` and `npm run dev`. For a phone on a trusted
 - `npm test` runs the simulation tests.
 - `npm run build` runs TypeScript and builds `dist/`.
 - After building, install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to a local executable. Run `npm run smoke` for the landscape Chromium test. It starts its own preview on port 4186. Run `npm run smoke:update` for the v0.4 regression suite on port 4189. Run `node tests/browser/feedback.mjs` for the recommendation and history test on port 4195. Run `node tests/browser/team.mjs` for v0.5 management and checkout on port 4196. Screenshots go to `test-results/`.
-- `node tests/browser/startup.mjs` tests interrupted loading, retry and V0.4 migration. `node tests/browser/visual.mjs` writes real gameplay captures to `docs/v06`, samples animation frame intervals and completes cash payment using touch input. Run these against the production build, one at a time for performance comparisons.
+- `node tests/browser/startup.mjs` tests interrupted loading, retry and V0.4 migration. `node tests/browser/visual.mjs` writes real gameplay captures to `test-results/visual`, samples animation frame intervals and completes cash payment using touch input. Run these against the production build, one at a time for performance comparisons.
+- `node tests/browser/operations.mjs` exercises V0.7 with landscape touch and captures real scenes in `docs/v07`. `node tests/browser/save.mjs` checks migration, settings, export/import, reset cancellation and cleaning staff.
 - `npm run preview` serves the current build for manual review. Restart it after rebuilding.
 
-In repository Settings → Pages, choose **GitHub Actions**. The existing Publish Oh Pets workflow tests, builds and deploys on pushes to main or manual dispatch. The project base is in `vite.config.ts`.
+**Keep V0.6 live for alpha playtesting. Do not merge V0.7 or run a manual deployment before approval.** The existing Publish Oh Pets workflow tests, builds and deploys on pushes to main or manual dispatch. The project base is in `vite.config.ts`.
 
 ## Code map
 

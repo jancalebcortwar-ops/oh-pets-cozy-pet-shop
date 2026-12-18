@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fresh, goods, fixture, licensed, order } from "../src/game.ts";
+import {
+  legacyShop as fresh,
+  goods,
+  fixture,
+  licensed,
+  order,
+} from "../src/game.ts";
 import {
   practice,
   hire,
@@ -71,9 +77,11 @@ test("paid collections require level, money and one purchase before orders", () 
   assert.equal(license(g, 10), false);
   assert.equal(order(g, cart), false);
   assert.equal(g.cash, 1500000);
+  assert.equal(license(g, 3), false);
+  g.xp = 300;
   assert.ok(license(g, 3));
   assert.equal(license(g, 3), false);
-  assert.equal(g.cash, 1475000);
+  assert.equal(g.cash, 1440000);
   assert.ok(order(g, cart));
   assert.equal(g.pending[0].remaining, 15);
   assert.equal(g.boxes.length, 0);

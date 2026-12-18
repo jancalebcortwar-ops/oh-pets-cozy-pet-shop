@@ -1,3 +1,5 @@
+import { licensed } from "./game.ts";
+import { happy } from "./daily.ts";
 import {
   basketSize,
   level,
@@ -54,9 +56,7 @@ export type Summary = {
 const random = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 export function enter(g: Game, who: number) {
   const [habit, favorite, percent] = profiles[who];
-  const local = goods
-    .map((_, i) => i)
-    .filter((i) => goods[i].level <= level(g));
+  const local = goods.map((_, i) => i).filter((i) => licensed(g, i));
   const shelves = g.fixtures
     .filter(sells)
     .flatMap((f) => f.bins)
@@ -107,7 +107,7 @@ export function enter(g: Game, who: number) {
   return v;
 }
 export function reason(g: Game, w: Wish): Reason {
-  if (goods[w.sku].level > level(g)) return "locked";
+  if (!licensed(g, w.sku) && goods[w.sku].level > level(g)) return "locked";
   const slots = g.fixtures
     .filter(sells)
     .flatMap((f) => f.bins)
@@ -232,7 +232,10 @@ export function review(g: Game, v: Visit, q?: Ticket) {
     complete,
     stars,
     issue,
-    positive,
+    positive:
+      happy(g) && v.who % 3 === 0
+        ? "Your pup made my day! " + positive
+        : positive,
   });
   g.rating = Math.max(1, Math.min(5, g.rating * 0.96 + stars * 0.04));
   g.trips.splice(g.trips.indexOf(v), 1);

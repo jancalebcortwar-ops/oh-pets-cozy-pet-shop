@@ -1,4 +1,10 @@
-import { fresh, level, collections, type Game, type Worker } from "./game.ts";
+import {
+  legacyShop as fresh,
+  level,
+  collections,
+  type Game,
+  type Worker,
+} from "./game.ts";
 export const careers = [
   "Cashier",
   "Restocker",
@@ -65,8 +71,14 @@ export function migrateTeam(old: Game | null) {
     focus: Math.min(5, w.skill + 1),
   }));
   g.licenses = collections.flatMap((a, i) =>
-    a.level <= level(g) || a.ids.some((k) => g.offered.includes(k)) ? [i] : [],
+    1 + Math.floor(a.ids[0] / 10) <= level(g) ||
+    a.ids.some((k) => g.offered.includes(k))
+      ? [i]
+      : [],
   );
+  g.log = { ...fresh(old.name).log, ...old.log, partial: true };
+  for (const f of g.fixtures) f.legacy ??= true;
+  for (const q of g.queue) q.lane = 0;
   return g;
 }
 export function hire(g: Game, i: number) {
@@ -101,6 +113,7 @@ export function license(g: Game, i: number) {
   if (!a || level(g) < a.level || g.cash < a.fee || g.licenses.includes(i))
     return false;
   g.cash -= a.fee;
+  g.log.permits += a.fee;
   g.licenses.push(i);
   g.recent.push(...a.ids);
   return true;
@@ -108,6 +121,7 @@ export function license(g: Game, i: number) {
 export const rewards = [100, 150, 200, 300, 400, 600, 1000];
 export function claim(g: Game, date = new Date().toDateString()) {
   if (g.logins.includes(date) || g.logins.length >= 7) return false;
+  g.log.gifts += rewards[g.logins.length] * 100;
   g.cash += rewards[g.logins.length] * 100;
   g.logins.push(date);
   return true;

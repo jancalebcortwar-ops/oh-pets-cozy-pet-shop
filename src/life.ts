@@ -1,3 +1,6 @@
+import { counters, laneQueue } from "./game";
+import { track, happy } from "./daily";
+import { settings } from "./sound";
 import { sound } from "./sound";
 import {
   node,
@@ -47,7 +50,7 @@ export function walker(n: N, id: number, outfit?: number[]) {
     route: Point[] = [];
   let foot = 0;
   function routeTo(g: Game, end: Point) {
-    const r = path(g.fixtures, tile, end);
+    const r = path(g.fixtures, tile, end, g.wing);
     if (r) route = r;
     return !!r;
   }
@@ -64,6 +67,7 @@ export function walker(n: N, id: number, outfit?: number[]) {
       route = [];
       root.position.copyFrom(world(tile));
     },
+    tile: () => tile,
     busy: () => !!route.length,
     step(dt: number, t: number, speed = 2.6) {
       model.walk(t, !!route.length);
@@ -141,6 +145,11 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
     a.routeTo(g, front(f, f.r));
   }
   const desk = (g: Game) => g.fixtures.find((f) => kind(f) === "Till");
+  function depart(g: Game, who: number, bought: boolean) {
+    const a = people[who];
+    if (!g.departures.some((d) => d.who === who))
+      g.departures.push({ ...a.tile(), who, bought });
+  }
   function reset(g: Game) {
     delay = 0.6;
     speaker = undefined;
@@ -152,6 +161,15 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
       a.visit = null;
       a.slot = -1;
       a.root.rotation.x = 0;
+    }
+    for (const d of g.departures) {
+      const a = people[d.who];
+      a.reset(d);
+      a.root.setEnabled(true);
+      a.basket.setEnabled(!d.bought);
+      a.eco.setEnabled(d.bought);
+      a.phase = "out";
+      a.routeTo(g, entry);
     }
     for (const v of g.trips) {
       const a = people[v.who];
@@ -166,9 +184,10 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         if (f) browse(a, g, f);
       }
     }
-    g.queue.forEach((q, j) => {
+    g.queue.forEach((q) => {
+      const j = laneQueue(g, q.lane).indexOf(q);
       const a = people[q.who],
-        d = desk(g)!;
+        d = counters(g)[q.lane]!;
       if (a.visit && !a.visit.done) return;
       a.q = q;
       a.phase = "line";
@@ -198,6 +217,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         a.basket.setEnabled(true);
         a.eco.setEnabled(false);
         a.visit = enter(g, a.id);
+        if (settings.dirt === "On") track(g);
         a.q = null;
         a.reset();
         a.root.position.z = 5.55;
@@ -205,7 +225,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         changed();
         // Walk through the doorway before turning down an aisle.
         a.phase = "enter";
-        delay = 4;
+        delay = happy(g) ? 3.6 : 4;
         say(
           g.friends[a.id]
             ? names[a.id] + " · Back for more!"
@@ -223,7 +243,9 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         if (entering && a.root.position.z <= 2 * Z) a.phase = "browse";
         if (!entering && a.root.position.z > 5.6) {
           a.phase = "off";
+          g.departures = g.departures.filter((d) => d.who !== a.id);
           a.root.setEnabled(false);
+          changed();
         }
         continue;
       }
@@ -286,13 +308,15 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
           a.phase = "line";
         } else {
           review(g, v);
+          depart(g, a.id, false);
           a.phase = "out";
           a.routeTo(g, entry);
         }
         changed();
       } else if (a.phase === "line") {
         if (a.visit) a.visit.waiting += dt;
-        const j = g.queue.indexOf(a.q!);
+        const d = counters(g)[a.q!.lane],
+          j = laneQueue(g, a.q!.lane).indexOf(a.q!);
         if (j < 0) {
           a.phase = "out";
           a.eco.setEnabled(true);
@@ -311,6 +335,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
       } else if (a.phase === "out") a.phase = "leave";
     }
     if (
+      settings.bubbles === "On" &&
       speaker &&
       t - lastSpeech < 2.65 &&
       speaker.root.isEnabled() &&
@@ -339,12 +364,17 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
   }
   return {
     tick,
+    depart,
     reset,
+    count: () => people.filter((a) => a.phase !== "off").length,
     empty: () => people.every((a) => a.phase === "off"),
-    ready: (g: Game) =>
+    ready: (g: Game, lane = 0) =>
       people.some(
         (a) =>
-          a.phase === "line" && a.q === g.queue[0] && a.slot === 0 && !a.busy(),
+          a.phase === "line" &&
+          a.q === laneQueue(g, lane)[0] &&
+          a.slot === 0 &&
+          !a.busy(),
       ),
   };
 }

@@ -1,4 +1,11 @@
 export const settings = {
+  soundEnabled: "On",
+  musicEnabled: "On",
+  vibration: "Off",
+  notifications: "On",
+  bubbles: "On",
+  jobs: "On",
+  dirt: "On",
   difficulty: "Cozy",
   reducedEffects: "Off",
   quality: "Medium",
@@ -10,10 +17,21 @@ export const settings = {
 try {
   Object.assign(
     settings,
-    JSON.parse(localStorage.getItem("ohpets.options") || "{}"),
+    JSON.parse(
+      localStorage.getItem("ohpets.options7") ??
+        localStorage.getItem("ohpets.options") ??
+        "{}",
+    ),
   );
 } catch {}
 const options = {
+  soundEnabled: ["On", "Off"],
+  musicEnabled: ["On", "Off"],
+  vibration: ["On", "Off"],
+  notifications: ["On", "Off"],
+  bubbles: ["On", "Off"],
+  jobs: ["On", "Off"],
+  dirt: ["On", "Off"],
   difficulty: ["Cozy", "Realistic", "Challenge"],
   reducedEffects: ["Off", "On"],
   quality: ["Low", "Medium", "High"],
@@ -30,13 +48,18 @@ export function configure(k: string) {
     ],
   });
   try {
-    localStorage.setItem("ohpets.options", JSON.stringify(settings));
+    localStorage.setItem("ohpets.options7", JSON.stringify(settings));
   } catch {}
 }
 let ac: AudioContext | undefined,
   step = 0;
 export function sound(freq: number, len = 0.14, music = false, volume = 1) {
-  if (document.hidden || !window.AudioContext) return;
+  if (
+    (music ? settings.musicEnabled : settings.soundEnabled) === "Off" ||
+    document.hidden ||
+    !window.AudioContext
+  )
+    return;
   const a = (ac ??= new AudioContext());
   if (a.state === "suspended") void a.resume();
   const v = (music ? settings.music : settings.effects) * volume;
@@ -66,7 +89,13 @@ setInterval(() => {
 // Filtered noise uses one shared buffer. Audio is activated by the first gesture.
 let noise: AudioBuffer | undefined;
 export function rustle(frequency: number, duration: number, volume = 0.12) {
-  if (!ac || !settings.effects || document.hidden) return;
+  if (
+    settings.soundEnabled === "Off" ||
+    !ac ||
+    !settings.effects ||
+    document.hidden
+  )
+    return;
   if (!noise) {
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const samples = noise.getChannelData(0);

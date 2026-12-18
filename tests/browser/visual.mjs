@@ -1,10 +1,10 @@
 import { preview } from "vite";
 import { chromium } from "playwright";
-import { fresh, fixture, ticket } from "../../src/game.ts";
+import { legacyShop as fresh, fixture, ticket } from "../../src/game.ts";
 import { hire } from "../../src/team.ts";
 import assert from "node:assert/strict";
 const before = process.argv.includes("--before"),
-  dir = "docs/" + (before ? "v05" : "v06") + "/";
+  dir = "test-results/visual/";
 const server = await preview({ preview: { port: 4199, strictPort: true } });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
@@ -50,8 +50,8 @@ try {
   }));
   const url = "http://localhost:4199/oh-pets-cozy-pet-shop/";
   await page.addInitScript((g) => {
-    if (!localStorage.getItem("ohpets.v5"))
-      localStorage.setItem("ohpets.v5", JSON.stringify(g));
+    if (!localStorage.getItem("ohpets.v7"))
+      localStorage.setItem("ohpets.v7", JSON.stringify(g));
   }, g);
   const click = async (id) => {
     await page.waitForSelector("#" + id);
@@ -97,10 +97,10 @@ try {
   g.staff = [];
   g.queue = [ticket(g, [0, 1, 12], 1, 0.5)];
   await page.evaluate((g) => {
-    localStorage.setItem("ohpets.v5", JSON.stringify(g));
+    localStorage.setItem("ohpets.v7", JSON.stringify(g));
   }, g);
   await page.addInitScript(
-    (g) => localStorage.setItem("ohpets.v5", JSON.stringify(g)),
+    (g) => localStorage.setItem("ohpets.v7", JSON.stringify(g)),
     g,
   );
   await page.reload();
@@ -112,7 +112,7 @@ try {
   await shot("drawer");
   if (!before) {
     const state = () =>
-      page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v5")));
+      page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v7")));
     await page.touchscreen.tap(246, 203);
     await page.touchscreen.tap(743, 317);
     await click("undo");

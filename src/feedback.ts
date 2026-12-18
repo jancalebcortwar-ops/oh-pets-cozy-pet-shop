@@ -1,5 +1,5 @@
 import { demand, names, type Summary } from "./demand";
-import { goods, sum, level, type Game } from "./game";
+import { licensed, goods, sum, level, type Game } from "./game";
 function portrait(i: number) {
   const hair = ["#97472f", "#352426", "#73412e", "#fa9861"][i % 4],
     skin = ["#ffca97", "#dc9066", "#ffdbb8"][(i + 1) % 3];
@@ -117,7 +117,7 @@ export function feedback(g: Game, s: Summary, m: (n: number) => string) {
           (r["sold out"] ? "Restock " + r["sold out"] + " units. " : "") +
           (r["sold out"] >= a.size ? "Consider another shelf." : "") +
           "</span>" +
-          (level(g) >= a.level
+          (licensed(g, r.sku) || level(g) >= a.level
             ? '<button id="suggest' + r.sku + '">View supply</button>'
             : "") +
           "</div>"
