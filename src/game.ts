@@ -1,3 +1,4 @@
+import type { Visit, Review, Summary } from "./demand";
 // All prices and rewards are integer centavos.
 const colors = [
   "#ff9554",
@@ -66,14 +67,78 @@ Large till|2600|Till|0|2
 Conveyor till|3800|Till|0|3
 Grooming station|4500|Groom|0|4
 Fern|250|Decor|0
-Peach rug|300|Decor|0`
+Peach rug|300|Decor|0
+Packing bench|1800|Pack|0|10`
   .split("\n")
   .map((s) => {
     const [name, p, kind, c, l] = s.split("|");
     return { name, price: +p * 100, kind, cap: +c, level: +l || 1 };
   });
 export type Point = { x: number; z: number };
-export type Bin = { sku: number; n: number };
+export type Bin = { sku: number; n: number; basement?: boolean };
+export type Delivery = {
+  remaining: number;
+  skus: number[];
+  done: number;
+  travel: number;
+  lower: boolean | null;
+};
+export const groundLimit = 2;
+export const groundCount = (g: Game) =>
+  g.boxes.filter((b) => !b.basement).length;
+export function storeBox(g: Game, b: Bin, lower = false) {
+  b.basement = lower || groundCount(g) >= groundLimit;
+  g.boxes.push(b);
+}
+export function relocate(g: Game, index: number) {
+  const b = g.boxes[index];
+  if (!b || (b.basement && groundCount(g) >= groundLimit)) return false;
+  b.basement = !b.basement;
+  return true;
+}
+export function deliveryStep(
+  g: Game,
+  dt: number,
+  notice: (msg: string) => void,
+) {
+  let changed = false;
+  for (const d of g.pending) {
+    const before = d.remaining;
+    d.remaining = Math.max(0, before - dt);
+    if (before > 5 && d.remaining <= 5 && d.remaining > 0)
+      notice("Delivery in 5 seconds");
+    if (before > 0 && !d.remaining) {
+      notice("Delivery at the door");
+      changed = true;
+    }
+  }
+  const d = g.pending[0];
+  if (!d || d.remaining) return changed;
+  if (d.lower === null) {
+    d.lower = groundCount(g) >= groundLimit;
+    changed = true;
+  }
+  const time = d.lower ? 4 : 2.5;
+  const before = d.travel;
+  d.travel += Math.min(0.15, dt);
+  if (before < time && d.travel >= time) {
+    const sku = d.skus[d.done++];
+    storeBox(g, { sku, n: goods[sku].size }, d.lower);
+    notice(
+      "Delivered " + d.done + " / " + d.skus.length + " · " + goods[sku].name,
+    );
+    changed = true;
+  }
+  if (d.travel >= time * 2) {
+    if (d.done === d.skus.length) g.pending.shift();
+    else {
+      d.travel = 0;
+      d.lower = null;
+    }
+    changed = true;
+  }
+  return changed;
+}
 export const fixture = (type: number, x: number, z: number, r = 0) => ({
   type,
   x,
@@ -166,6 +231,16 @@ function ledger() {
     claims: [] as string[],
   };
 }
+export type Phone = {
+  customer: string;
+  accepted: boolean;
+  items: { sku: number; state: "wanted" | "held" | "packed" }[];
+  value: number;
+  tip: number;
+  sealed: boolean;
+  route: Point[];
+  progress: number;
+};
 export type Worker = { name: string; role: string; skill: number };
 export function fresh(name: string) {
   return {
@@ -179,21 +254,24 @@ export function fresh(name: string) {
     camera: { x: 0, y: 0, z: 1 },
     fixtures: [] as Fixture[],
     boxes: [] as Bin[],
+    pending: [] as Delivery[],
+    racks: 2,
+    lowerCamera: { x: 0, y: 0, z: 1 },
     prices: goods.map((a) => a.price),
     log: ledger(),
     staff: [] as Worker[],
     friends: [0, 0, 0, 0, 0, 0],
     awards: [] as string[],
-    phone: null as null | {
-      sku: number;
-      n: number;
-      packed: number;
-      accepted: boolean;
-      value: number;
-    },
+    phone: null as Phone | null,
+    callDelay: 12,
+    completed: [] as { day: number; customer: string; value: number }[],
     queue: [] as Ticket[],
     clean: true,
     visits: 0,
+    trips: [] as Visit[],
+    reviews: [] as Review[],
+    history: [] as Summary[],
+    offered: [] as number[],
   };
 }
 export type Game = ReturnType<typeof fresh>;
@@ -210,6 +288,8 @@ export function place(g: Game, f: Fixture, index = -1) {
     (index < 0 && (a.price > g.cash || level(g) < a.level))
   )
     return false;
+  if (g.phone?.sealed) return false;
+  if (f.x === -3 && f.z === 2) return false;
   if (index < 0) fs.push(f);
   else {
     if (fs[index]?.type !== f.type) return false;
@@ -221,9 +301,9 @@ export function place(g: Game, f: Fixture, index = -1) {
   return true;
 }
 export function sell(g: Game, i: number) {
-  if (g.phase !== "Morning" || !g.fixtures[i]) return;
+  if (g.phone?.sealed || g.phase !== "Morning" || !g.fixtures[i]) return;
   const [f] = g.fixtures.splice(i, 1);
-  for (const b of f.bins) if (b.n) g.boxes.push({ ...b });
+  for (const b of f.bins) if (b.n) storeBox(g, { ...b });
   g.cash += catalog[f.type].price * 0.75;
 }
 export const available = (g: Game, i: number) =>
@@ -249,8 +329,12 @@ export function order(g: Game, cart: number[]) {
   );
   if (!total || total > g.cash) return false;
   g.cash -= total;
-  cart.forEach((n, sku) => {
-    for (let j = 0; j < n; j++) g.boxes.push({ sku, n: goods[sku].size });
+  g.pending.push({
+    remaining: 15,
+    travel: 0,
+    lower: null,
+    done: 0,
+    skus: cart.flatMap((n, i) => Array<number>(n).fill(i)),
   });
   return true;
 }
@@ -269,7 +353,7 @@ export function transfer(
     let dest = g.boxes.find((d) => d.sku === b.sku && d.n < goods[b.sku].size);
     if (!dest) {
       dest = { sku: b.sku, n: 0 };
-      g.boxes.push(dest);
+      storeBox(g, dest);
     }
     dest.n++;
     b.n--;
@@ -282,6 +366,7 @@ export function transfer(
     )
       return false;
     b.sku = a.sku;
+    if (sells(f) && !g.offered.includes(a.sku)) g.offered.push(a.sku);
     b.n++;
     a.n--;
     if (!a.n) g.boxes.splice(index, 1);
@@ -331,6 +416,8 @@ export function tomorrow(g: Game) {
   g.day++;
   g.phase = "Morning";
   g.log = ledger();
+  g.reviews = [];
+  g.trips = [];
   g.minutes = 480;
   g.clean = false;
 }
@@ -495,6 +582,10 @@ export function pick(
       b.n--;
     }
   }
+  reserve(g, list, who, prior);
+  return list;
+}
+export function reserve(g: Game, list: number[], who: number, prior?: Ticket) {
   if (list.length && prior) {
     for (const sku of list) {
       prior.items.push(sku);
@@ -504,6 +595,4 @@ export function pick(
     }
     Object.assign(prior, tender(prior.total));
   } else if (list.length) g.queue.push(ticket(g, list, who));
-  else g.rating = Math.max(2, g.rating - 0.025);
-  return list;
 }

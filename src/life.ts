@@ -13,19 +13,30 @@ import {
 } from "./art";
 import { X, Z } from "./shop";
 import {
-  basketSize,
+  goods,
   front,
   entry,
   kind,
   path,
-  pick,
   sells,
   type Game,
   type Ticket,
   type Point,
   type Fixture,
 } from "./game";
-export const names = ["Mika", "Theo", "Luna", "Pia", "Sam", "Emi"];
+import {
+  enter,
+  inspect,
+  review,
+  finishSearch,
+  destination,
+  names,
+  type Visit,
+} from "./demand";
+import { Matrix } from "@babylonjs/core/Maths/math.vector";
+import { scene, cam } from "./art";
+export { names };
+const shopperLimit = 2;
 const world = (p: Point) => new V(p.x * X, 0, p.z * Z);
 export function walker(n: N, id: number) {
   const model = person(n, id),
@@ -81,8 +92,8 @@ function guest(p: N, i: number) {
     eco,
     product: node(basket),
     phase: "off",
-    goal: 0,
-    visited: new Set<Fixture>(),
+    visit: null as Visit | null,
+
     q: null as Ticket | null,
     wait: 0,
     shelf: null as Fixture | null,
@@ -92,20 +103,58 @@ function guest(p: N, i: number) {
 }
 export function life(p: N, changed: () => void, say: (s: string) => void) {
   const people = names.map((_, i) => guest(p, i));
-  let delay = 0;
+  let delay = 0,
+    lastSpeech = -10,
+    speaker: (typeof people)[number] | undefined;
+  const bubble = document.createElement("div");
+  bubble.className = "speech";
+  document.body.append(bubble);
+  function talk(a: (typeof people)[number], text: string, t: number) {
+    if (t - lastSpeech < 3.3 || !p.isEnabled()) return;
+    speaker = a;
+    lastSpeech = t;
+    bubble.textContent =
+      bubble.textContent === text
+        ? text.startsWith("Looking")
+          ? "I’ll check back tomorrow!"
+          : "Nice selection!"
+        : text;
+  }
+  function browse(a: (typeof people)[number], g: Game, f: Fixture) {
+    a.shelf = f;
+    a.phase = "browse";
+    a.routeTo(g, front(f, f.r));
+  }
   const desk = (g: Game) => g.fixtures.find((f) => kind(f) === "Till");
   function reset(g: Game) {
     delay = 0.6;
+    speaker = undefined;
+    bubble.classList.remove("on");
     for (const a of people) {
       a.root.setEnabled(false);
       a.phase = "off";
       a.q = null;
+      a.visit = null;
       a.slot = -1;
       a.root.rotation.x = 0;
+    }
+    for (const v of g.trips) {
+      const a = people[v.who];
+      a.visit = v;
+      a.q = g.queue.find((q) => q.who === v.who) ?? null;
+      if (!v.done) {
+        a.root.setEnabled(true);
+        a.basket.setEnabled(true);
+        a.eco.setEnabled(false);
+        a.reset();
+        const f = destination(g, v) ?? g.fixtures.find(sells);
+        if (f) browse(a, g, f);
+      }
     }
     g.queue.forEach((q, j) => {
       const a = people[q.who],
         d = desk(g)!;
+      if (a.visit && !a.visit.done) return;
       a.q = q;
       a.phase = "line";
       a.slot = j;
@@ -118,32 +167,27 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
   function tick(g: Game, dt: number, t: number) {
     const d = desk(g);
     if (!d) return false;
-    const displays = g.fixtures.filter(
-      (f) => sells(f) && f.bins.some((b) => b.n),
-    );
+    const displays = g.fixtures.filter((f) => sells(f));
     if (
       g.phase === "Open" &&
       (delay -= dt) <= 0 &&
       displays.length &&
-      people.filter((a) => a.phase !== "off" && a.phase !== "out").length < 2
+      people.filter((a) => a.phase !== "off" && a.phase !== "out").length <
+        shopperLimit
     ) {
-      const a = people[g.visits++ % people.length];
+      const a = people[g.visits % people.length];
       if (a.phase === "off") {
         a.product.dispose();
         a.product = node(a.basket);
         a.root.setEnabled(true);
         a.basket.setEnabled(true);
         a.eco.setEnabled(false);
-        a.goal = basketSize(g);
-        a.visited.clear();
+        a.visit = enter(g, a.id);
         a.q = null;
-        a.phase = "browse";
-        a.shelf =
-          displays.find((f) => f.bins.some((b) => b.n && b.sku === a.id)) ??
-          displays[Math.floor(Math.random() * displays.length)];
         a.reset();
         a.root.position.z = 5.55;
-        a.routeTo(g, front(a.shelf, a.shelf.r));
+        browse(a, g, destination(g, a.visit)!);
+        changed();
         // Walk through the doorway before turning down an aisle.
         a.phase = "enter";
         delay = 4;
@@ -175,43 +219,63 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         a.phase = "choose";
       } else if (a.phase === "choose") {
         a.root.rotation.x = 0.2 * Math.sin(Math.PI * a.wait);
+        a.root.rotation.y =
+          (a.shelf!.r * Math.PI) / 2 + Math.PI + 0.23 * Math.sin(a.wait * 7);
         if ((a.wait -= dt) > 0) continue;
         a.root.rotation.x = 0;
-        a.visited.add(a.shelf!);
-        const items = pick(
-          g,
-          a.shelf!,
-          a.id,
-          a.goal - (a.q?.items.length ?? 0),
-          a.q ?? undefined,
-        );
-        if (items.length && !a.q) a.q = g.queue.at(-1)!;
-        const next = displays.find(
-          (f) => !a.visited.has(f) && f.bins.some((b) => b.n),
-        );
-        if (next && (a.q?.items.length ?? 0) < a.goal) {
-          a.shelf = next;
-          a.routeTo(g, front(next, next.r));
-          a.phase = "browse";
-          changed();
+        const v = a.visit!;
+        const items = inspect(g, v, a.shelf!);
+        a.q = g.queue.find((q) => q.who === a.id) ?? null;
+        if (items.length) {
+          a.product.dispose();
+          a.product = node(a.basket);
+          bag(a.product, 0, 0, 0, items[0]);
+          a.product.scaling.setAll(0.68);
+        }
+        a.phase = "reach";
+        a.wait = 0.68;
+        changed();
+      } else if (a.phase === "reach") {
+        a.wait -= dt;
+        if (a.q) {
+          a.product.position.set(
+            0,
+            Math.max(0, a.wait) * 0.68,
+            -Math.max(0, a.wait) * 0.52,
+          );
+        } else a.root.rotation.z = 0.11 * Math.sin(4 * a.wait);
+        if (a.wait > 0) continue;
+        a.root.rotation.z = 0;
+        const v = a.visit!,
+          next = destination(g, v);
+        if (next) {
+          browse(a, g, next);
           continue;
         }
+        finishSearch(g, v);
+        const miss = v.list.find((w) => w.reason && w.picked.length < w.n);
+        talk(
+          a,
+          miss
+            ? (miss.reason === "over budget"
+                ? "A little pricey · "
+                : "Looking for ") + goods[miss.sku].name
+            : v.list.some((w) => w.reason)
+              ? "I’ll try another brand!"
+              : "Found everything!",
+          t,
+        );
         if (a.q) {
           a.slot = -1;
           a.phase = "line";
-          bag(a.product, 0, 0, 0, a.q.items[0]);
-          a.product.scaling.setAll(0.68);
         } else {
-          say(
-            a.shelf!.bins.some((b) => b.n)
-              ? "A little pricey for me today…"
-              : "Maybe next time…",
-          );
+          review(g, v);
           a.phase = "out";
           a.routeTo(g, entry);
         }
         changed();
       } else if (a.phase === "line") {
+        if (a.visit) a.visit.waiting += dt;
         const j = g.queue.indexOf(a.q!);
         if (j < 0) {
           a.phase = "out";
@@ -230,6 +294,26 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         }
       } else if (a.phase === "out") a.phase = "leave";
     }
+    if (
+      speaker &&
+      t - lastSpeech < 2.65 &&
+      speaker.root.isEnabled() &&
+      p.isEnabled()
+    ) {
+      const pos = V.Project(
+        speaker.root.position.add(new V(0, 2.2, 0)),
+        Matrix.Identity(),
+        scene.getTransformMatrix(),
+        cam.viewport.toGlobal(innerWidth, innerHeight),
+      );
+      bubble.style.transform =
+        "translate(" +
+        Math.round(pos.x) +
+        "px," +
+        Math.round(pos.y) +
+        "px) translate(-50%,-100%)";
+      bubble.classList.add("on");
+    } else bubble.classList.remove("on");
     return people.some(
       (a) =>
         a.phase !== "off" &&

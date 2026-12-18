@@ -1,3 +1,4 @@
+import { incoming, cancel, list } from "./orders";
 import {
   type Game,
   type Fixture,
@@ -22,7 +23,9 @@ function tasks(g: Game) {
     ["Serve 5 shoppers", g.log.served >= 5],
     ["Stock 12 items", g.log.stocked >= 12],
     ["Scan a 5× combo", g.log.best >= 5],
-    ["Complete a phone order", g.log.orders > 0],
+    ...(level(g) >= 10
+      ? [["Complete a phone order", g.log.orders > 0] as const]
+      : []),
   ] as const;
 }
 export function office(
@@ -71,24 +74,37 @@ export function office(
     esc(g.name) +
     "</h3>" +
     B("clean", g.clean ? "Floor clean" : "Sweep floor", "light", g.clean) +
-    "<h4>Phone orders</h4>" +
-    (o
-      ? "Mika · " +
-        goods[o.sku].name +
-        " × " +
-        o.n +
-        " · " +
-        m(o.value) +
-        " + ₱30 tip · Packed " +
-        o.packed +
-        "/" +
-        o.n +
-        (o.accepted
-          ? B("pack", o.packed === o.n ? "Give to courier" : "Pack one item")
-          : B("accept", "Accept") + B("decline", "Decline", "light"))
-      : level(g) < 2
-        ? "Unlocks at level 2"
-        : "No incoming calls") +
+    (level(g) < 10
+      ? ""
+      : "<h4>Phone orders</h4>" +
+        (o
+          ? o.customer +
+            " · " +
+            list(o) +
+            " · " +
+            m(o.value) +
+            " + " +
+            m(o.tip) +
+            " tip" +
+            (o.sealed
+              ? " · Courier on the way"
+              : o.accepted
+                ? B("decline", "Cancel and return items", "light")
+                : B("accept", "Accept") + B("decline", "Decline", "light"))
+          : "No incoming calls") +
+        g.completed
+          .slice(-8)
+          .map(
+            (a) =>
+              "<p>Day " +
+              a.day +
+              " · " +
+              a.customer +
+              " · " +
+              m(a.value) +
+              "</p>",
+          )
+          .join("")) +
     "<h4>Daily missions · 15 XP each</h4>" +
     tasks(g)
       .map(([name, done], i) =>
@@ -144,27 +160,8 @@ export function manage(g: Game, id: string, say: (s: string) => void) {
     g.staff.splice(i, 1);
   else if (id === "clean") g.clean = true;
   else if (id === "accept" && o) o.accepted = true;
-  else if (id === "decline" && o && !o.accepted) g.phone = null;
-  else if (id === "pack" && o?.accepted) {
-    if (o.packed < o.n) {
-      const a = [...g.boxes, ...g.fixtures.flatMap((f) => f.bins)].find(
-        (b) => b.sku === o.sku && b.n,
-      );
-      if (!a) return say("Order more stock first");
-      a.n--;
-      o.packed++;
-      g.boxes = g.boxes.filter((b) => b.n);
-    } else {
-      g.cash += o.value + 3000;
-      g.log.orders += o.value;
-      g.log.tips += 3000;
-      g.log.cost += goods[o.sku].cost * o.n;
-      g.log.sold[o.sku] += o.n;
-      earn(g, 25);
-      g.phone = null;
-      say("Picked up · +25 XP");
-    }
-  } else if (id.startsWith("task")) {
+  else if (id === "decline") cancel(g);
+  else if (id.startsWith("task")) {
     const [name, done] = tasks(g)[i];
     if (done && !g.log.claims.includes(name)) {
       g.log.claims.push(name);
@@ -197,28 +194,10 @@ export function resetStaff() {
   }
   team.length = 0;
 }
-let incoming = 12;
+
 export function staffTick(g: Game, p: N, dt: number, t: number, mode: string) {
   let changed = false;
-  if (
-    level(g) >= 2 &&
-    !g.phone &&
-    g.phase === "Open" &&
-    (incoming -= dt) <= 0
-  ) {
-    const sku = goods.findIndex((_, i) => available(g, i) > 1);
-    if (sku >= 0) {
-      g.phone = {
-        sku,
-        n: 2,
-        packed: 0,
-        accepted: false,
-        value: g.prices[sku] * 2,
-      };
-      changed = true;
-    }
-    incoming = 85;
-  }
+  if (incoming(g, dt)) changed = true;
   for (const [title, done] of [
     ["First sale", g.log.served > 0],
     ["Local favorite", sum(g.friends) >= 15],
