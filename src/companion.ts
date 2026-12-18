@@ -283,5 +283,12 @@ export function puppy(room: N) {
       (n, i) => (n.rotation.z = (i ? -1 : 1) * (0.29 + 0.11 * bounce)),
     );
   }
-  return { tick, reset, react, root };
+  return {
+    tick,
+    reset,
+    react,
+    root,
+    uses: (p: Point) =>
+      key(tile) === key(p) || route.some((n) => key(n) === key(p)),
+  };
 }

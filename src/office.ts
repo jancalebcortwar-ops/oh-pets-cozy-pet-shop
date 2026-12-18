@@ -1,3 +1,4 @@
+import { rowCapacity, checkoutAnchor } from "./game";
 import { stations } from "./game";
 import { counters, laneQueue } from "./game";
 import { wipe, styles, type Patch } from "./daily";
@@ -87,7 +88,7 @@ export function office(
               "</p>",
           )
           .join("")) +
-    "<h4>Daily missions · 15 XP each</h4>" +
+    "<h4>Daily missions · 20 XP each</h4>" +
     tasks(g)
       .map(([name, done], i) =>
         B(
@@ -132,7 +133,7 @@ export function manage(g: Game, id: string, say: (s: string) => void) {
     const [name, done] = tasks(g)[i];
     if (done && !g.log.claims.includes(name)) {
       g.log.claims.push(name);
-      earn(g, 15);
+      earn(g, 20);
     }
   } else say("Check funds and team capacity");
 }
@@ -267,7 +268,7 @@ export function staffTick(
   ] as const)
     if (done && !g.awards.includes(title)) {
       g.awards.push(title);
-      earn(g, 20);
+      earn(g, 50);
       changed = true;
     }
   for (const w of team.keys()) if (!g.staff.includes(w)) resetStaff(w);
@@ -295,6 +296,7 @@ export function staffTick(
     const a = team.get(w)!,
       actor = a.actor,
       root = actor.root;
+    root.setEnabled(!handoff);
     const pace =
       0.55 +
       w.speed * 0.09 +
@@ -402,8 +404,8 @@ export function staffTick(
                     targetShelf(f) &&
                     fits(f, b.sku) &&
                     f.bins.some(
-                      (c) =>
-                        !c.n || (c.sku === b.sku && c.n < catalog[f.type].cap),
+                      (c, i) =>
+                        !c.n || (c.sku === b.sku && c.n < rowCapacity(f, i)),
                     ),
                 ),
             );
@@ -419,7 +421,7 @@ export function staffTick(
             targetShelf(f) &&
             fits(f, b.sku) &&
             f.bins.some(
-              (c) => !c.n || (c.sku === b.sku && c.n < catalog[f.type].cap),
+              (c, i) => !c.n || (c.sku === b.sku && c.n < rowCapacity(f, i)),
             ),
         );
         if (!f || !actor.routeTo(g, front(f, f.r))) {
@@ -511,11 +513,12 @@ export function staffTick(
         a.job = f;
         const x = point.x - f.x,
           z = point.z - f.z;
-        // Stand slightly off center so the scanner stays visible past the cashier.
-        a.station = {
-          x: f.x * 1.59 + x * 0.94 - z * 0.47,
-          z: f.z * 1.46 + z * 0.94 + x * 0.47,
-        };
+        a.station = cashier
+          ? checkoutAnchor(f)
+          : {
+              x: f.x * 1.59 + x * 0.94 - z * 0.47,
+              z: f.z * 1.46 + z * 0.94 + x * 0.47,
+            };
         break;
       }
       activity.set(w, "Walking to station");
@@ -610,4 +613,9 @@ export function finishingTasks(g: Game) {
         (a.patch && g.dirt.includes(a.patch)))
     );
   });
+}
+export function workerBlocks(p: Fixture, f?: Fixture) {
+  return [...team.values()].some(
+    (a) => a.actor.uses(p) || (!!f && a.job === f && kind(f) !== "Till"),
+  );
 }

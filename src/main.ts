@@ -1,3 +1,5 @@
+import { rowCapacity, capacity, improve, tiers } from "./game";
+import { adjust, band, valuations } from "./pricing";
 import { stations, rotateStation } from "./game";
 import { finishingTasks } from "./office";
 import {
@@ -20,7 +22,7 @@ import {
   happy,
   styles,
 } from "./daily";
-import { upgrade7, clockStep, totals } from "./game";
+import { required, threshold, upgrade8, clockStep, totals } from "./game";
 import { icon } from "./icons";
 import { lighting } from "./art";
 import { type Worker, collections, licensed } from "./game";
@@ -65,7 +67,7 @@ import {
   catalog,
   fixture,
   valid,
-  place,
+  editPlacement,
   sell,
   sells,
   available,
@@ -87,11 +89,11 @@ import {
 import { frame, controls, home, clamp } from "./camera";
 import { life, names } from "./life";
 import { checkout } from "./till";
-import { rustle, sound, settings, configure } from "./sound";
+import { mix, rustle, sound, settings, configure } from "./sound";
 import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
-  key = "ohpets.v7";
+  key = "ohpets.v8";
 const read = (k: string) => {
   try {
     return JSON.parse(localStorage.getItem(k) || "null");
@@ -100,12 +102,15 @@ const read = (k: string) => {
   }
 };
 const legacy = read("ohpets.v1");
-let saved: Game | null =
-    upgrade7(read(key) ?? read("ohpets.v5")) ??
-    migrateTeam(
-      read("ohpets.v4") ??
-        upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
-    ),
+let saved: Game | null = upgrade8(
+    read(key) ??
+      read("ohpets.v7") ??
+      read("ohpets.v5") ??
+      migrateTeam(
+        read("ohpets.v4") ??
+          upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
+      ),
+  ),
   g = saved ?? fresh("Pawberry Pets");
 let mode = "menu",
   modal = "",
@@ -176,6 +181,11 @@ function burst() {
 function save() {
   if (mode === "menu") return;
   bank(g, settings.dirt === "On");
+  if (modal === "prices" || modal === "decor" || mode === "edit") {
+    ui.querySelectorAll(".live-balance,.chip.cash").forEach((el) =>
+      updateText(el, money(g.cash)),
+    );
+  }
   if (level(g) > lastLevel) {
     say(
       lastLevel < 5 && level(g) >= 5
@@ -206,6 +216,7 @@ async function progress(next: string) {
   document.getElementById("progress")!.style.width = percentage + "%";
   await new Promise(requestAnimationFrame);
 }
+await (document.getElementById("official") as HTMLImageElement).decode();
 await progress("Checking your saved progress");
 if (
   saved &&
@@ -231,6 +242,21 @@ const room = shop(),
   bench = packing(room.p),
   storage = depot(room.p),
   view = storeView(room.p);
+import {
+  appeal,
+  ornamentArt,
+  designCost,
+  accents,
+  groups,
+  sections,
+  options,
+  applyDesign,
+} from "./design";
+import { studio, swatches } from "./ornament";
+const finish = studio(room.p, streetView.p);
+let section = 0,
+  filter = 0,
+  sample = -1;
 await progress("Preparing checkout");
 const till = checkout();
 await progress("Welcoming our furry friends");
@@ -250,6 +276,26 @@ const guests = life(
     if (mode === "shop" && !modal) say(s);
   },
 );
+import { thirdSlot } from "./game";
+import { workerBlocks } from "./office";
+let undoMove: ReturnType<typeof editPlacement>;
+function safe(p: Fixture, i: number) {
+  const f = g.fixtures[i];
+  return (
+    !(
+      g.phase !== "Morning" &&
+      ["Till", "Pack", "Groom", "Pet"].includes(kind(p))
+    ) &&
+    !(g.dog && dog.uses(p)) &&
+    !guests.blocks(p, f) &&
+    !workerBlocks(p, f) &&
+    !(
+      g.phase !== "Morning" &&
+      thirdSlot(g, p) &&
+      g.trips.length + g.queue.length >= 3
+    )
+  );
+}
 let draft: Fixture | null = null,
   editing = -1,
   ghost: N | undefined,
@@ -287,15 +333,20 @@ function eta() {
 }
 function refresh() {
   room.resize(g.wing);
+  const materials = g.design.active.slice();
+  if (sample >= 0) materials[Math.floor(sample / 10)] = sample % 10;
+  finish(materials, g.wing);
   if (mode === "basement") storage.rebuild(g);
-  view.rebuild(g, editing);
+  view.rebuild(g, g.phase === "Morning" ? editing : -1);
   dirty = false;
 }
 function switchTo(next: string) {
+  sample = -1;
   if (next === "menu") toast.hidden = true;
   if (next !== "mop") cleaner.begin();
   stop();
   modal = "";
+  if (next !== "edit") undoMove = undefined;
   mode = next;
   const outside = ["menu", "day"].includes(mode);
   streetView.p.setEnabled(outside);
@@ -351,7 +402,17 @@ function switchTo(next: string) {
   draw();
 }
 function start(game: Game) {
+  if (mode === "menu") {
+    boot.classList.add("busy");
+    boot.style.opacity = "1";
+    boot.querySelector("#stage")!.textContent = "Opening " + game.name + "…";
+    document.body.append(boot);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => (boot.style.opacity = "0")),
+    );
+  }
   g = game;
+  finish(g.design.active, g.wing);
   dog.reset(g);
   cleaner.begin();
   collecting = !!g.phone?.accepted;
@@ -390,14 +451,26 @@ function stockAt(i: number, fromBox: boolean) {
   switchTo("stock");
 }
 function preview() {
-  ghost?.dispose();
+  const previous = ok;
   if (!draft) return;
   const fs = g.fixtures.filter((_, i) => i !== editing);
   ok =
     !g.dirt.some((d) => d.x === draft!.x && d.z === draft!.z) &&
     !(draft.x === -3 && draft.z === 2) &&
-    valid([...fs, draft], g.wing);
+    valid([...fs, draft], g.wing) &&
+    safe(draft, editing);
+  // Reposition the preview without re-creating its stock on every tile.
+  if (
+    ghost &&
+    ok === previous &&
+    ghost.rotation.y === (draft.r * Math.PI) / 2
+  ) {
+    ghost.position.set(draft.x * X, 0, draft.z * Z);
+    return;
+  }
+  ghost?.dispose();
   ghost = furniture(room.p, draft, g, "preview");
+  for (const part of ghost.getChildMeshes()) part.visibility = 0.68;
   const c = ok ? "#48e399" : "#fb514f";
   box(
     ghost,
@@ -425,6 +498,8 @@ function preview() {
   draw();
 }
 function select(f: Fixture, i = -1) {
+  ghost?.dispose();
+  ghost = undefined;
   editing = i;
   draft = { ...f };
   refresh();
@@ -453,7 +528,7 @@ function drag(x: number, y: number) {
     if (cleaner.scrub(g, x, y, t)) {
       sound(915);
       burst();
-      say("Sparkling clean · +4 XP");
+      say("Sparkling clean · +2 XP");
       switchTo("shop");
     } else updateText(document.querySelector("#coverage"), coverage());
     return true;
@@ -560,8 +635,10 @@ function tap(x: number, y: number) {
       } else say("Tap a listed product on its shelf");
       return;
     }
-    if (f.bins.length) stockAt(i, false);
-    else if (kind(f) === "Till") {
+    if (f.bins.length) {
+      switchTo("edit");
+      select(f, i);
+    } else if (kind(f) === "Till") {
       lane = counters(g).indexOf(f);
       switchTo("till");
     }
@@ -741,6 +818,7 @@ function updateCart() {
 let drawerTicket: Ticket | undefined;
 function draw() {
   document.body.classList.toggle("reduced", settings.reducedEffects === "On");
+  if (modal === "prices" && ui.querySelector(".quote")) return;
   if (modal === "order" && ui.querySelector("#checkout")) {
     updateCart();
     return;
@@ -771,12 +849,13 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.7", "light") +
+      B("settings", "Settings · v0.8", "light") +
       "</div>";
   else if (mode === "mop" || mode === "petting")
     s =
       "<header>" +
       B("back", "Done", "light") +
+      (!draft ? B("decor", "Decor") : "") +
       '<div class="chip" id="coverage">' +
       (mode === "mop"
         ? coverage()
@@ -853,6 +932,7 @@ function draw() {
       B("boxNext", "›", "light", !a) +
       B("reverse", reverse ? "Taking back" : "Stocking") +
       B("back", "Done", "light") +
+      (!draft ? B("decor", "Decor") : "") +
       "</header><footer>" +
       B("prev", "‹ Shelf") +
       B("up", "↑") +
@@ -861,7 +941,7 @@ function draw() {
       " · " +
       b.n +
       "/" +
-      catalog[f.type].cap +
+      rowCapacity(f, bin) +
       "</div>" +
       B("down", "↓") +
       B("nextShelf", "Shelf ›") +
@@ -870,12 +950,13 @@ function draw() {
     s =
       "<header>" +
       B("back", "Done", "light") +
-      (!draft ? B("expand", "Expand Shop") : "") +
+      (!draft ? B("decor", "Decor") : "") +
+      (!draft && g.phase === "Morning" ? B("expand", "Expand Shop") : "") +
+      (!draft && undoMove ? B("undoMove", "Undo") : "") +
       '<div class="chip">' +
       (draft
-        ? ok
-          ? "Green · Tap floor or drag"
-          : "Red · Check access and direction"
+        ? catalog[draft.type].name +
+          (ok ? " · Drag to place" : " · Check access")
         : "Choose furniture or tap a placed item") +
       '</div><div class="chip cash">' +
       money(g.cash) +
@@ -885,12 +966,43 @@ function draw() {
         "<footer>" +
         B("cancel", "Cancel", "light") +
         B("rotate", "Rotate") +
-        (editing >= 0 && !g.fixtures[editing].free
+        (editing >= 0 && draft.bins.length
+          ? B("restockShelf", "Restock") +
+            B(
+              "improve",
+              "Lv " +
+                draft.tier +
+                " · " +
+                sum(draft.bins.map((b) => b.n)) +
+                "/" +
+                capacity(draft) +
+                (tiers[draft.tier]
+                  ? " → " +
+                    capacity(draft, draft.tier + 1) +
+                    " · " +
+                    money(tiers[draft.tier][2]) +
+                    " Lv " +
+                    tiers[draft.tier][1]
+                  : " Deluxe"),
+              "",
+              !tiers[draft.tier] ||
+                level(g) < tiers[draft.tier][1] ||
+                g.cash < tiers[draft.tier][2],
+            )
+          : "") +
+        (editing >= 0 && (draft.bins.length || kind(draft) === "Decor")
+          ? B("storeItem", "Store")
+          : "") +
+        (editing >= 0 && g.phase === "Morning" && !g.fixtures[editing].free
           ? B("sell", "Sell 75%", "coral")
           : "") +
         B(
           "place",
-          editing < 0 ? "Buy " + money(catalog[draft.type].price) : "Move",
+          editing < 0
+            ? g.stored.some((s) => s.id === draft!.id)
+              ? "Place"
+              : "Buy " + money(catalog[draft.type].price)
+            : "Move",
           "",
           !ok,
         ) +
@@ -898,7 +1010,17 @@ function draw() {
     else
       s +=
         '<div class="catalog">' +
+        g.stored
+          .map((f, i) =>
+            B(
+              "stored" + i,
+              thumb(f.type, false) + "Owned · " + catalog[f.type].name,
+              "light",
+            ),
+          )
+          .join("") +
         catalog
+          .slice(0, 29)
           .map((a, i) => ({ a, i }))
           .sort((x, y) => Number(y.i === 19) - Number(x.i === 19))
           .map(({ a, i }) =>
@@ -938,7 +1060,14 @@ function draw() {
       '</span></div><div class="chip">Lv ' +
       level(g) +
       " · " +
-      (g.xp % 100) +
+      (g.xp - threshold(level(g))) +
+      "/" +
+      required(level(g)) +
+      '<progress style="width:3rem" value="' +
+      (g.xp - threshold(level(g))) +
+      '" max="' +
+      required(level(g)) +
+      '"></progress>' +
       ' XP</div><div class="chip">★ ' +
       g.rating.toFixed(1) +
       '</div><div class="chip cash">' +
@@ -960,7 +1089,7 @@ function draw() {
         level(g) < 5 && !g.staff.length,
       ) +
       B("book", "Notebook", "light") +
-      B("edit", "Edit", "", g.phase !== "Morning") +
+      B("edit", "Edit") +
       '</footer><div class="actions">' +
       B(
         "toggle",
@@ -1010,7 +1139,8 @@ function draw() {
       (mode === "shop"
         ? B("pet", paw + (g.dog ? "Care" : "Adopt"), "light") +
           B("mail", "Mail" + (unread() ? " •" : " "), "light") +
-          B("missions", "Missions", "light")
+          B("missions", "Missions", "light") +
+          B("prices", "Prices", "light")
         : "") +
       B("plan", "Plan", "light") +
       B(
@@ -1020,7 +1150,29 @@ function draw() {
       ) +
       "</div>";
   if (modal === "dress") s = "";
-  if (modal) s += dialog();
+  if (sample >= 0) {
+    const k = Math.floor(sample / 10),
+      a = options[k][sample % 10],
+      cost = designCost(g, sample);
+    s =
+      "<footer>" +
+      B("discardFinish", "Cancel", "light") +
+      '<span class="chip">' +
+      a.name +
+      " · " +
+      '<span class="live-balance">' +
+      money(g.cash) +
+      "</span>" +
+      "</span>" +
+      B("restoreFinish", "Restore previous", "light") +
+      B(
+        "applyFinish",
+        cost ? "Buy & apply " + money(cost) : "Apply",
+        "",
+        cost > g.cash,
+      ) +
+      "</footer>";
+  } else if (modal) s += dialog();
   previewBody?.root.dispose();
   previewBody = undefined;
   if (modal === "dress") {
@@ -1031,8 +1183,13 @@ function draw() {
     previewBody.root.rotation.x = -0.25;
   }
 
-  if (g.phase === "Closing" && mode !== "menu")
-    s += '<div id="closing" class="chip">' + closingText() + "</div>";
+  if (!modal && g.phase === "Closing" && mode !== "menu")
+    s +=
+      '<div id="closing" class="chip" ' +
+      (mode === "till" ? 'style="top:auto;bottom:4%"' : "") +
+      ">" +
+      closingText() +
+      "</div>";
   ui.innerHTML = s;
 }
 function closingText() {
@@ -1069,6 +1226,7 @@ function thumb(i: number, product: boolean) {
         '<circle cx="32" cy="26" r="9" fill="#fff8da"/><path stroke="none" d="M27 29Q32 18 37 29Z"/><circle stroke="none" cx="29" cy="23" r="1.5"/><circle stroke="none" cx="35" cy="23" r="1.5"/>',
     );
   }
+  if (i >= 29) return wrap(ornamentArt(i - 29));
   if (i === 16)
     return wrap(
       '<path d="M32 29Q5 0 26 9L32 20Q34 -5 44 8L39 20Q60 8 46 25Z"/><path fill="#f49c73" d="M20 25h24l-4 17H24Z"/>',
@@ -1213,7 +1371,159 @@ function report() {
     true,
   );
 }
+function quote(i: number) {
+  const a = goods[i],
+    p = g.prices[i],
+    m = g.market[i],
+    v = band(g, i);
+  return (
+    '<div class="quote">' +
+    thumb(i, true) +
+    "<div><b>" +
+    a.name +
+    "</b><br>Market " +
+    money(m) +
+    " · Cost " +
+    money(a.cost) +
+    "<br>Profit " +
+    money(p - a.cost) +
+    "</div>" +
+    B("cut" + i, "−", "light", p <= a.cost) +
+    "<b>" +
+    money(p) +
+    "<br>" +
+    Math.round((p * 100) / m) +
+    "%</b>" +
+    B("raise" + i, "+", "light", p >= m * 5) +
+    '<strong style="color:' +
+    ["#167647", "#346696", "#af5500", "#b83236"][v] +
+    '">' +
+    valuations[v] +
+    "</strong>" +
+    B("auto" + i, g.auto[i] ? "Auto ✓" : "Auto", g.auto[i] ? "" : "light") +
+    "</div>"
+  );
+}
+function decorMenu() {
+  let s =
+    '<div class="bar">' +
+    B("resume", "Back", "light") +
+    "<b>Decor · Appeal +" +
+    appeal(g) +
+    "%</b>" +
+    '<span class="live-balance">' +
+    money(g.cash) +
+    "</span>" +
+    "</div>" +
+    ["Decorations", "Shopfront", "Walls & floors", "Seasonal"]
+      .map((a, i) => B("section" + i, a, i === section ? "" : "light"))
+      .join("");
+  if (section === 1)
+    s +=
+      "<p>Each theme includes all seven parts. Choose Follow theme for matching pieces or mix individual designs below.</p>";
+  if (section === 1 || section === 2) {
+    options.forEach((row, k) => {
+      if (k >= 3 !== (section === 1)) return;
+      s +=
+        "<h3>" +
+        sections[k] +
+        "</h3>" +
+        row
+          .map((a, i) => {
+            const id = k * 10 + i,
+              locked = level(g) < a.level;
+            return B(
+              "sample" + id,
+              '<div class="sample" style="background:' +
+                (k > 3
+                  ? i
+                    ? swatches[3][i - 1]
+                    : swatches[3][g.design.active[3]]
+                  : swatches[k][i]) +
+                '"></div>' +
+                a.name +
+                "<small>" +
+                (locked
+                  ? "Level " + a.level
+                  : g.design.active[k] === i
+                    ? "Applied"
+                    : !designCost(g, id)
+                      ? "Owned"
+                      : money(a.price)) +
+                "</small>",
+              "light",
+              locked,
+            );
+          })
+          .join("");
+    });
+  } else {
+    if (!section)
+      s +=
+        "<p>" +
+        ["All", "Owned", ...groups.slice(0, -1)]
+          .map((a, i) => B("group" + i, a, i === filter ? "" : "light"))
+          .join("") +
+        "</p>";
+    s +=
+      '<div class="accents">' +
+      accents
+        .map((a, i) => {
+          const type = i + 29,
+            stored = g.stored.findIndex((f) => f.type === type),
+            owned =
+              g.fixtures.filter((f) => f.type === type).length +
+              g.stored.filter((f) => f.type === type).length;
+          if (
+            section === 3
+              ? a.group !== 6
+              : a.group === 6 ||
+                (filter === 1 && !owned) ||
+                (filter > 1 && filter - 2 !== a.group)
+          )
+            return "";
+          return B(
+            stored >= 0 ? "stored" + stored : "buy" + type,
+            thumb(type, false) +
+              a.name +
+              "<small>" +
+              (stored >= 0
+                ? "Place"
+                : canBuy(g, type)
+                  ? "Buy " + money(a.price)
+                  : "Lv " + a.level) +
+              " · Owned " +
+              owned +
+              "</small>",
+            "light",
+            stored < 0 && (!canBuy(g, type) || g.cash < a.price),
+          );
+        })
+        .join("") +
+      "</div>";
+  }
+  return panel(s, true);
+}
 function dialog() {
+  if (modal === "decor") return decorMenu();
+  if (modal === "prices")
+    return panel(
+      '<div class="bar">' +
+        B("resume", "Back", "light") +
+        "<b>Product prices · Auto +10%</b>" +
+        '<span class="live-balance">' +
+        money(g.cash) +
+        "</span>" +
+        "</div>" +
+        goods
+          .map((_, i) =>
+            licensed(g, i)
+              ? '<div id="quote' + i + '">' + quote(i) + "</div>"
+              : "",
+          )
+          .join(""),
+      true,
+    );
   if (modal === "staff") return panel(staffPage(), true);
   if (modal === "plan") return panel(plan(), true);
   if (modal === "dress") return wardrobe();
@@ -1306,7 +1616,7 @@ function dialog() {
   if (modal === "settings")
     return panel(
       back +
-        "<h3>Settings · v0.7</h3>" +
+        "<h3>Settings · v0.8</h3>" +
         settingsPanel() +
         B("importSave", "Import", "light") +
         (saved
@@ -1471,26 +1781,52 @@ function settle(q: Ticket, auto = false) {
     front = undefined;
     till.paid();
   }
-  burst();
+  if (!modal) burst();
   sound(q.method === "Cash" ? 880 : 1050, 0.27);
-  say(
-    "Sale " +
-      money(r.sale) +
-      " · Combo " +
-      money(r.bonus) +
-      " · Tip " +
-      money(r.tip) +
-      " · +" +
-      r.xp +
-      " XP",
-  );
+  if (!modal)
+    say(
+      "Sale " +
+        money(r.sale) +
+        " · Combo " +
+        money(r.bonus) +
+        " · Tip " +
+        money(r.tip) +
+        " · +" +
+        r.xp +
+        " XP",
+    );
   save();
-  if (!modal) draw();
+  if (!modal && mode !== "edit") draw();
+}
+// Lower only the WebGL backing buffer on sustained slow devices.
+// Use separate thresholds to avoid repeatedly resizing around the cutoff.
+let adaptive = 1,
+  samples = 0,
+  sampleSeconds = 0;
+function measureFrame(seconds: number) {
+  if (
+    seconds <= 0 ||
+    seconds > 0.5 ||
+    settings.quality === "High" ||
+    settings.battery === "On"
+  )
+    return;
+  sampleSeconds += seconds;
+  if (++samples < 24) return;
+  const ms = (1000 * sampleSeconds) / samples;
+  samples = sampleSeconds = 0;
+  const next = ms > 66 ? 1.2 : ms < 24 ? 1 : adaptive;
+  if (next !== adaptive) {
+    adaptive = next;
+    resize();
+  }
 }
 function resize() {
   engine.setHardwareScalingLevel(
     Math.max(
-      1,
+      settings.quality === "High" || settings.battery === "On"
+        ? 1
+        : Math.min(adaptive, Math.max(1, innerWidth / 720)),
       innerWidth /
         (settings.battery === "On"
           ? 720
@@ -1506,10 +1842,53 @@ function resize() {
 ui.onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
   if (!id) return;
+
   sound(345, 0.045);
   const i = Number(id.replace(/\D/g, "")),
     q = front,
     scroll = ui.querySelector("article")?.scrollTop ?? 0;
+  if (id === "decor") {
+    modal = "decor";
+    return draw();
+  }
+  if (id.startsWith("section")) {
+    section = i;
+    filter = 0;
+    return draw();
+  }
+  if (id.startsWith("group")) {
+    filter = i;
+    return draw();
+  }
+  if (id.startsWith("sample")) {
+    sample = i;
+    room.p.setEnabled(i < 30);
+    streetView.p.setEnabled(i >= 30);
+    grid?.setEnabled(false);
+    refresh();
+    return draw();
+  }
+  if (["applyFinish", "discardFinish", "restoreFinish"].includes(id)) {
+    const k = Math.floor(sample / 10);
+    if (id !== "discardFinish")
+      applyDesign(
+        g,
+        id === "restoreFinish" ? 10 * k + g.design.previous[k] : sample,
+        level(g),
+      );
+    sample = -1;
+    room.p.setEnabled(true);
+    streetView.p.setEnabled(false);
+    grid?.setEnabled(true);
+    refresh();
+    save();
+    return draw();
+  }
+  if (id.startsWith("stored")) {
+    modal = "";
+    return select(g.stored[i]);
+  }
+  if (modal === "decor" && id.startsWith("buy")) modal = "";
   if (settings.vibration === "On" && "vibrate" in navigator)
     navigator.vibrate(8);
   if (id === "exportSave" && saved) {
@@ -1534,14 +1913,31 @@ ui.onclick = (e) => {
   if (id === "resetGame") {
     if (
       !confirm(
-        "Start a new shop? Your previous V0.7 save will be backed up locally.",
+        "Start a new shop? Your previous V0.8 save will be backed up locally.",
       )
     )
       return;
     if (saved) localStorage.setItem(key + ".backup", JSON.stringify(saved));
     return start(fresh("Pawberry Pets"));
   }
-  if (id === "advance") {
+  if (
+    modal === "prices" &&
+    /^(cut|raise|auto)\d+$/.test(id) &&
+    licensed(g, i)
+  ) {
+    adjust(
+      g,
+      i,
+      id.startsWith("auto") ? 0 : id.startsWith("raise") ? 1 : -1,
+      goods[i].cost,
+    );
+    document.getElementById("quote" + i)!.innerHTML = quote(i);
+    dirty = true;
+    save();
+    return;
+  }
+  if (id === "prices") modal = "prices";
+  else if (id === "advance") {
     if (
       confirm(
         "Borrow " +
@@ -1728,11 +2124,11 @@ ui.onclick = (e) => {
   else if (id.startsWith("plus")) cart[i] = Math.min(99, cart[i] + 1);
   else if (id.startsWith("minus")) cart[i] = Math.max(0, cart[i] - 1);
   else if (id.startsWith("price")) {
-    const n = Math.round(
-      Number(prompt("Selling price in pesos", String(g.prices[i] / 100))) * 100,
-    );
-    if (n >= goods[i].cost && n <= goods[i].price * 5) g.prices[i] = n;
-    else say("Choose a price from cost to 5× suggested");
+    if (!licensed(g, i)) return say("Unlock this license first");
+    modal = "prices";
+    draw();
+    document.getElementById("quote" + i)?.scrollIntoView({ block: "center" });
+    return;
   } else if (id.startsWith("load")) return stockAt(i, true);
   else if (id.startsWith("coin") && q?.drawer) {
     till.drawer.select(i);
@@ -1821,8 +2217,7 @@ ui.onclick = (e) => {
         }
         break;
       case "edit":
-        if (g.phone?.sealed) return say("Wait for the courier");
-        if (g.phase === "Morning") return switchTo("edit");
+        if (g.phase !== "Report") return switchTo("edit");
         return;
       case "rotate":
         if (draft) {
@@ -1830,13 +2225,52 @@ ui.onclick = (e) => {
           preview();
         }
         return;
-      case "place":
-        if (draft && place(g, draft, editing)) {
+      case "undoMove": {
+        if (!undoMove) return;
+        const f = undoMove.target,
+          i = g.fixtures.findIndex((s) => s.id === f.id);
+        if (!safe(f, i) || !undoMove.run()) return say("Path busy");
+        undoMove = undefined;
+        return switchTo("edit");
+      }
+      case "restockShelf":
+        return stockAt(editing, false);
+      case "improve":
+        if (
+          draft &&
+          confirm(
+            "Upgrade " +
+              catalog[draft.type].name +
+              " for " +
+              money(tiers[draft.tier][2]) +
+              "?",
+          ) &&
+          improve(g, g.fixtures[editing])
+        ) {
+          undoMove = undefined;
           return switchTo("edit");
         }
-        return say("Check funds, access and till limit");
+        return;
+      case "storeItem":
+      case "place": {
+        const store = id === "storeItem";
+        const target = store ? g.fixtures[editing] : draft;
+        if (target && safe(target, editing)) {
+          const action = editPlacement(g, target, editing, store);
+          if (action) {
+            undoMove = action;
+            return switchTo("edit");
+          }
+        }
+        return say(
+          store
+            ? "Empty the shelf or wait for access"
+            : "Check funds and access",
+        );
+      }
       case "sell":
         if (confirm("Sell furniture for 75%? Stock returns to boxes.")) {
+          undoMove = undefined;
           sell(g, editing);
 
           return switchTo("edit");
@@ -1950,21 +2384,26 @@ await progress("Ready!");
 switchTo("menu");
 boot.style.opacity = "0";
 boot.style.pointerEvents = "none";
-setTimeout(() => boot.remove(), 430);
+boot.addEventListener("transitionend", () => {
+  if (boot.style.opacity === "0") boot.remove();
+});
 engine.runRenderLoop(() => {
   const now = performance.now() / 1000;
   if (document.hidden || (settings.battery === "On" && now - last < 0.04))
     return;
   const real = last ? now - last : 0;
+  measureFrame(real);
   const dt = Math.min(0.14, real);
   last = now;
   t += dt;
   frame(
-    modal === "dress"
-      ? "till"
-      : mode === "till" && front?.drawer
-        ? "drawer"
-        : mode,
+    sample >= 30
+      ? "day"
+      : modal === "dress"
+        ? "till"
+        : mode === "till" && front?.drawer
+          ? "drawer"
+          : mode,
     mode === "mop" && cleaner.active
       ? { x: cleaner.active.x * X, y: cleaner.active.z * Z, z: 1 }
       : mode === "petting"
@@ -1985,7 +2424,10 @@ engine.runRenderLoop(() => {
   }
 
   if (mode === "menu" || mode === "day") streetView.tick(t);
-  else if ((!modal || modal === "order") && g.phase !== "Report") {
+  else if (
+    (!modal || modal === "order" || modal === "decor" || modal === "prices") &&
+    g.phase !== "Report"
+  ) {
     if (hold && mode === "stock" && (holdTime -= dt) <= 0) {
       holdTime = 0.32;
       moveItem();
@@ -2063,7 +2505,7 @@ engine.runRenderLoop(() => {
         draw();
       }
     }
-    if (mode !== "edit" && mode !== "stock" && !["Report"].includes(g.phase)) {
+    if (mode !== "stock" && !["Report"].includes(g.phase)) {
       const hadCall = !!g.phone,
         appointments = g.log.appointments;
       const result = staffTick(
@@ -2085,7 +2527,7 @@ engine.runRenderLoop(() => {
       if (result) {
         dirty = true;
         save();
-        draw();
+        if (!modal && mode !== "edit") draw();
       }
     }
     if (mode === "till") {
@@ -2095,7 +2537,7 @@ engine.runRenderLoop(() => {
         till.refresh(q);
         draw();
       }
-      till.tick(dt, t);
+      till.tick(dt, t, guests.waiting(lane));
       const c = document.querySelector<HTMLElement>("#combo");
       if (c && q) {
         const left = Math.max(0, settings.window - (t - q.last));
@@ -2110,7 +2552,13 @@ engine.runRenderLoop(() => {
         updateText(c, combo);
       }
     }
-    if (dirty && ["shop", "basement"].includes(mode)) {
+    if (
+      draft &&
+      mode === "edit" &&
+      Math.floor(t * 3) !== Math.floor((t - dt) * 3)
+    )
+      preview();
+    if (dirty && ["shop", "basement", "edit"].includes(mode)) {
       refresh();
       if (modal === "order") updateCart();
     }
@@ -2253,7 +2701,7 @@ function plan() {
     const f = g.fixtures[k],
       a = catalog[f.type],
       n = sum(f.bins.map((b) => b.n)),
-      cap = a.cap * f.bins.length;
+      cap = capacity(f);
     return B(
       "locate" + k,
       (f.bins.length ? (kind(f) === "Any" ? "Oak" : kind(f)) : a.name) +
@@ -2377,7 +2825,7 @@ function inventory(i: number) {
     .flatMap((f) =>
       f.bins
         .filter((b) => b.sku === i)
-        .map((b) => ({ n: b.n, cap: catalog[f.type].cap })),
+        .map((b, i) => ({ n: b.n, cap: rowCapacity(f, i) })),
     );
   const n = sum(rows.map((b) => b.n)),
     cap = sum(rows.map((b) => b.cap));
@@ -2612,7 +3060,7 @@ function activities() {
 }
 function settingsPanel() {
   const groups: Record<string, string[]> = {
-    Audio: ["musicEnabled", "music", "soundEnabled", "effects"],
+    Audio: ["master", "musicEnabled", "music", "soundEnabled", "effects"],
     Gameplay: [
       "difficulty",
       "window",
@@ -2622,6 +3070,7 @@ function settingsPanel() {
       "bubbles",
     ],
     Device: [
+      "brightness",
       "quality",
       "battery",
       "reducedEffects",
@@ -2654,7 +3103,7 @@ function settingsPanel() {
               const v = settings[k as keyof typeof settings];
               return row(
                 labels[k] ?? k,
-                k === "music" || k === "effects"
+                ["master", "music", "effects", "brightness"].includes(k)
                   ? '<input aria-label="' +
                       k +
                       '" type="range" id="' +
@@ -2673,9 +3122,15 @@ function settingsPanel() {
 }
 ui.oninput = (e) => {
   const el = e.target as HTMLInputElement;
-  if (el.id === "effects" || el.id === "music") {
+  if (
+    el.id === "master" ||
+    el.id === "brightness" ||
+    el.id === "effects" ||
+    el.id === "music"
+  ) {
     settings[el.id] = Number(el.value);
-    localStorage.setItem("ohpets.options7", JSON.stringify(settings));
+    mix();
+    localStorage.setItem("ohpets.options8", JSON.stringify(settings));
   }
 };
 function importSave() {
@@ -2697,10 +3152,10 @@ function importSave() {
           throw Error();
         return v;
       });
-      const loaded = upgrade7(data);
+      const loaded = upgrade8(data);
       if (
         !loaded ||
-        loaded.revision !== 7 ||
+        loaded.revision !== 8 ||
         typeof loaded.name !== "string" ||
         !Number.isSafeInteger(loaded.cash) ||
         !["Morning", "Open", "Closing", "Report"].includes(loaded.phase) ||
