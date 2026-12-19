@@ -8,7 +8,10 @@ export const settings = {
   dirt: "On",
   difficulty: "Cozy",
   reducedEffects: "Off",
-  quality: "Auto",
+  quality:
+    typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+      ? "Low"
+      : "Auto",
   alerts: "On",
   sensitivity: 50,
   battery: "Off",

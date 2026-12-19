@@ -41,6 +41,7 @@ try {
   }, old);
   await page.goto("http://localhost:4220/oh-pets-cozy-pet-shop/");
   await page.tap("#continue");
+  await page.waitForSelector("#boot", { state: "detached" });
   await page.tap("#back");
   await page.tap("#settings");
   for (const [k, v] of Object.entries({
@@ -68,6 +69,7 @@ try {
   );
   await page.reload();
   await page.tap("#continue");
+  await page.waitForSelector("#boot", { state: "detached" });
   const [g, legacy, opts] = await page.evaluate(() =>
     ["ohpets.v9", "ohpets.v7", "ohpets.options9"].map((k) =>
       JSON.parse(localStorage.getItem(k)),

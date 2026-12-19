@@ -21,7 +21,7 @@ try {
   const wait = (n) => p.waitForTimeout(n);
   const shot = async (name) => {
     await wait(500);
-    await p.screenshot({ path: "docs/v09/" + name + ".jpg", quality: 88 });
+    await p.screenshot({ path: "test-results/v091/" + name + ".jpg", quality: 88 });
     console.log(name);
   };
   const click = async (id) => {

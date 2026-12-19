@@ -54,6 +54,7 @@ async function load(g) {
   }, g);
   await page.goto("http://localhost:4207/oh-pets-cozy-pet-shop/");
   await click("continue");
+  await page.waitForSelector("#boot", { state: "detached" });
 }
 try {
   if (!process.env.SKIP_PET) {
@@ -145,6 +146,7 @@ try {
   assert.equal((await state()).phase, "Closing");
   await page.reload();
   await click("continue");
+  await page.waitForSelector("#boot", { state: "detached" });
   await click("till");
   await page.waitForTimeout(1600);
   await shot("express");

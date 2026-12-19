@@ -52,6 +52,7 @@ export function walker(n: N, id: number, outfit?: number[]) {
   let tile: Point = entry,
     route: Point[] = [];
   let foot = 0;
+  const delta = new V();
   function routeTo(g: Game, end: Point) {
     const r = path(g.fixtures, tile, end, g.wing);
     if (r) route = r;
@@ -81,13 +82,15 @@ export function walker(n: N, id: number, outfit?: number[]) {
         foot = 0.41;
         sound(102, 0.049, false, 0.085);
       }
-      const delta = world(route[0]).subtract(root.position),
-        len = delta.length();
+      delta
+        .set(route[0].x * X, 0, route[0].z * Z)
+        .subtractInPlace(root.position);
+      const len = delta.length();
       root.rotation.y = Math.atan2(-delta.x, -delta.z);
       if (len <= speed * dt) {
         tile = route.shift()!;
-        root.position.copyFrom(world(tile));
-      } else root.position.addInPlace(delta.scale((speed * dt) / len));
+        root.position.set(tile.x * X, 0, tile.z * Z);
+      } else root.position.addInPlace(delta.scaleInPlace((speed * dt) / len));
       return false;
     },
   };
@@ -126,7 +129,17 @@ function guest(p: N, i: number) {
   };
 }
 export function life(p: N, changed: () => void, say: (s: string) => void) {
-  const people = names.map((_, i) => guest(p, i));
+  // Only materialize shoppers who enter or are present in the restored game.
+  // Reuse the same rig on future visits and keep simulation order stable.
+  const people: ReturnType<typeof guest>[] = [];
+  function shopper(id: number) {
+    const existing = people.find((a) => a.id === id);
+    if (existing) return existing;
+    const added = guest(p, id);
+    people.push(added);
+    people.sort((a, b) => a.id - b.id);
+    return added;
+  }
   let delay = 0,
     lastSpeech = -10,
     speaker: (typeof people)[number] | undefined;
@@ -157,7 +170,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
   }
   const desk = (g: Game) => g.fixtures.find((f) => kind(f) === "Till");
   function depart(g: Game, who: number, bought: boolean) {
-    const a = people[who];
+    const a = shopper(who);
     if (!g.departures.some((d) => d.who === who))
       g.departures.push({ ...a.tile(), who, bought });
   }
@@ -174,7 +187,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
       a.root.rotation.x = 0;
     }
     for (const d of g.departures) {
-      const a = people[d.who];
+      const a = shopper(d.who);
       a.reset(d);
       a.root.setEnabled(true);
       a.basket.setEnabled(!d.bought);
@@ -183,7 +196,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
       a.routeTo(g, entry);
     }
     for (const v of g.trips) {
-      const a = people[v.who];
+      const a = shopper(v.who);
       a.visit = v;
       a.q = g.queue.find((q) => q.who === v.who) ?? null;
       if (!v.done) {
@@ -197,7 +210,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
     }
     g.queue.forEach((q) => {
       const j = laneQueue(g, q.lane).indexOf(q);
-      const a = people[q.who],
+      const a = shopper(q.who),
         d = counters(g)[q.lane]!;
       if (a.visit && !a.visit.done) return;
       a.q = q;
@@ -219,7 +232,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
       people.filter((a) => a.phase !== "off" && a.phase !== "out").length <
         (thirdSlot(g) ? 3 : shopperLimit * counters(g).length)
     ) {
-      const a = people[g.visits % people.length];
+      const a = shopper(g.visits % names.length);
       if (a.phase === "off") {
         a.product.dispose();
         a.product = node(a.basket);

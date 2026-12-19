@@ -485,9 +485,20 @@ export function crate(p: N, i: number, count: number, open = false) {
   const lid = node(p, 0, 0.64, 0.5);
   box(lid, 0, 0, -0.5, 1.36, 0.07, 1.04, "#efb878");
   box(lid, 0, 0.045, -0.5, 0.32, 0.02, 1.05, a.color);
-  if (open)
-    for (let k = 0; k < count; k++)
-      bag(p, ((k % 3) - 1) * 0.41, 0.24, 0.21 - Math.floor(k / 3) * 0.4, i);
+  if (open && count) {
+    const unit = node(p, -0.41, 0.24, 0.21);
+    bag(unit, 0, 0, 0, i);
+    pack(unit);
+    for (const mesh of unit.getChildMeshes()) {
+      if (!(mesh instanceof Mesh)) continue;
+      for (let k = 1; k < count; k++) {
+        const item = mesh.createInstance("carton");
+        item.parent = unit;
+        item.position.x += (k % 3) * 0.41;
+        item.position.z -= Math.floor(k / 3) * 0.4;
+      }
+    }
+  }
   shadow(p, 0, 0, 2, 1.6);
   return lid;
 }

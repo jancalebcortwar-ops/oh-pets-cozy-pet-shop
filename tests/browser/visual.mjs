@@ -62,15 +62,26 @@ try {
     await page.screenshot({ path: dir + id + ".jpg", quality: 92 });
     console.log(id);
   };
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  if (!before)
+    await page.route("**/main-*.js", async (route) => {
+      await gate;
+      await route.continue();
+    });
   await page.goto(url, { waitUntil: "commit" });
   if (!before) {
     await page.waitForSelector("#boot");
     assert.equal(await page.locator("#new").count(), 0);
     await page.screenshot({ path: dir + "loading.jpg", quality: 95 });
   }
+  release();
   await page.waitForSelector("#continue", { timeout: 60000 });
-  await shot("exterior");
+  await shot("menu");
   await click("continue");
+  await page.waitForSelector("#boot", { state: "detached" });
   await click("back");
   const frames = await page.evaluate(async () => {
     let times = [];
@@ -105,6 +116,7 @@ try {
   );
   await page.reload();
   await click("continue");
+  await page.waitForSelector("#boot", { state: "detached" });
   await click("till");
   await shot("cashier");
   for (const x of [219, 308, 398]) await page.touchscreen.tap(x, 232);

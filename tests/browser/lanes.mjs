@@ -37,7 +37,7 @@ try {
     page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
   const shot = async (name) => {
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: "docs/v09/" + name + ".jpg", quality: 88 });
+    await page.screenshot({ path: "test-results/v091/" + name + ".jpg", quality: 88 });
     console.log(name);
   };
   await click("continue");

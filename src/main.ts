@@ -1,8 +1,8 @@
+import type { N } from "./art";
 import { dirtStep } from "./daily";
 import { rowCapacity, capacity, improve, tiers } from "./game";
 import { adjust, band, valuations } from "./pricing";
 import { stations, rotateStation } from "./game";
-import { finishingTasks } from "./office";
 import {
   borrow,
   bridge,
@@ -13,7 +13,6 @@ import {
   canBuy,
   permitFor,
 } from "./game";
-import { janitorial, puppy } from "./companion";
 import {
   care,
   bank,
@@ -23,9 +22,15 @@ import {
   happy,
   styles,
 } from "./daily";
-import { required, threshold, upgrade8, clockStep, totals } from "./game";
+import {
+  required,
+  threshold,
+  migrateParsedSave,
+  upgrade8,
+  clockStep,
+  totals,
+} from "./game";
 import { icon } from "./icons";
-import { lighting } from "./art";
 import { type Worker, collections, licensed } from "./game";
 import {
   migrateTeam,
@@ -44,9 +49,7 @@ import {
 let tab = 0,
   dressed = 0,
   previewBody: ReturnType<typeof person> | undefined;
-import { packing } from "./packing";
 import { upgrade, collect, seal, list, packItem, courierStep } from "./orders";
-import { depot } from "./depot";
 import { deliveryStep, relocate, groundLimit } from "./game";
 import { feedback, reviews, requests } from "./feedback";
 import { cashTracker, movementName } from "./cashbook";
@@ -55,11 +58,6 @@ import "@fontsource/fredoka/latin-600.css";
 import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
 import "./style.css";
-import { cam, canvas, engine, scene, person, node, bag, pack, V } from "./art";
-import { street } from "./street";
-import { shop } from "./shop";
-import { type N, box, label, milk, pine } from "./art";
-import { storeView, furniture, X, Z } from "./shop";
 import {
   fresh,
   migrate,
@@ -88,11 +86,7 @@ import {
   type Game,
   type Ticket,
 } from "./game";
-import { frame, controls, home, clamp } from "./camera";
-import { life, names } from "./life";
-import { checkout } from "./till";
 import { mix, rustle, sound, settings, configure } from "./sound";
-import { wages, office, manage, staffTick, resetStaff } from "./office";
 
 const ui = document.querySelector("main")!,
   key = "ohpets.v9";
@@ -103,15 +97,17 @@ const read = (k: string) => {
     return null;
   }
 };
-const legacy = read("ohpets.v1");
-let saved: Game | null = upgrade8(
+function readLegacy() {
+  const legacy = read("ohpets.v1");
+  return legacy ? migrate(legacy) : null;
+}
+let saved: Game | null = migrateParsedSave(
     read(key) ??
       read("ohpets.v8") ??
       read("ohpets.v7") ??
       read("ohpets.v5") ??
       migrateTeam(
-        read("ohpets.v4") ??
-          upgrade(read("ohpets.v3") ?? (legacy ? migrate(legacy) : null)),
+        read("ohpets.v4") ?? upgrade(read("ohpets.v3") ?? readLegacy()),
       ),
   ),
   g = saved ?? fresh("Pawberry Pets");
@@ -249,6 +245,7 @@ function save() {
   try {
     localStorage.setItem(key, JSON.stringify(g));
     saved = g;
+    return true;
   } catch {
     say("Storage unavailable · progress is in memory only");
     saved = g;
@@ -262,10 +259,10 @@ async function progress(next: string) {
   document.getElementById("stage")!.textContent =
     next + " · " + percentage + "%";
   document.getElementById("progress")!.style.width = percentage + "%";
-  await new Promise(requestAnimationFrame);
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => setTimeout(resolve, 0)),
+  );
 }
-await (document.getElementById("official") as HTMLImageElement).decode();
-await progress("Checking your saved progress");
 if (
   saved &&
   (!Array.isArray(saved.fixtures) ||
@@ -279,17 +276,6 @@ if (
   saved = null;
   g = fresh("Pawberry Pets");
 }
-await progress("Setting the shop signs");
-await Promise.all(
-  [600, 700].map((w) => document.fonts.load(w + " 30px Fredoka")),
-);
-await progress("Getting products ready");
-const streetView = street();
-await progress("Loading furniture");
-const room = shop(),
-  bench = packing(room.p),
-  storage = depot(room.p),
-  view = storeView(room.p);
 import {
   appeal,
   ornamentArt,
@@ -300,36 +286,10 @@ import {
   options,
   applyDesign,
 } from "./design";
-import { studio, swatches } from "./ornament";
-const finish = studio(room.p, streetView.p);
 let section = 0,
   filter = 0,
   sample = -1;
-await progress("Preparing checkout");
-const till = checkout();
-await progress("Welcoming our furry friends");
-const illuminate = lighting(room.p, storage.p);
-const cleaner = janitorial(room.p),
-  dog = puppy(room.p);
-const guests = life(
-  room.p,
-  () => {
-    dirty = true;
-    save();
-    if (mode === "shop" && !modal) draw();
-  },
-  (s) => {
-    if (s.endsWith("sold out")) {
-      if (mode === "shop" && !modal) say(s);
-      return;
-    }
-    sound(670);
-    setTimeout(() => sound(905, 0.18, false, 0.6), 104);
-    if (mode === "shop" && !modal) say(s);
-  },
-);
 import { thirdSlot } from "./game";
-import { workerBlocks } from "./office";
 let undoMove: ReturnType<typeof editPlacement>;
 function safe(p: Fixture, i: number) {
   const f = g.fixtures[i];
@@ -409,7 +369,8 @@ function switchTo(next: string) {
     !outside && !["stock", "till", "basement", "packing"].includes(mode),
   );
   view.stock.setEnabled(mode === "stock");
-  till.p.setEnabled(mode === "till");
+  if (mode === "till") till ??= checkout();
+  till?.p.setEnabled(mode === "till");
   bench.p.setEnabled(mode === "packing");
   if (mode === "packing" && g.phone) bench.show(g.phone);
   grid?.dispose();
@@ -456,14 +417,14 @@ function switchTo(next: string) {
   draw();
 }
 function start(game: Game) {
-  if (mode === "menu") {
-    boot.classList.add("busy");
-    boot.style.opacity = "1";
-    boot.querySelector("#stage")!.textContent = "Opening " + game.name + "…";
-    document.body.append(boot);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => (boot.style.opacity = "0")),
-    );
+  if (entered && ui.inert) return;
+  if (!entered) {
+    entered = true;
+    ui.inert = true;
+    boot.hidden = false;
+    window.watchdog = window.setTimeout(window.startError, 60000);
+    enter(game);
+    return;
   }
   g = game;
   recordCash = cashTracker(g);
@@ -717,7 +678,8 @@ function tap(x: number, y: number) {
     }
     if (collecting && g.phone?.accepted && sells(f)) {
       let part = scene.pick(x, y)?.pickedMesh as
-        import("@babylonjs/core/node").Node | null;
+        | import("@babylonjs/core/node").Node
+        | null;
       while (part && !part.name.startsWith("row")) part = part.parent;
       if (!part) {
         shelfId = i;
@@ -741,84 +703,6 @@ function tap(x: number, y: number) {
     }
   }
 }
-controls(
-  camera,
-  () => !modal && ["shop", "basement", "edit", "mop", "petting"].includes(mode),
-  save,
-  tap,
-  drag,
-  stop,
-  () => sweeping || mode === "mop" || mode === "petting",
-  () => (mode === "basement" ? 4.8 : 4.8 + g.wing * X),
-  (x, y) => {
-    if (mode === "shop" && !modal && g.dirt.length)
-      cleaner.sweep(g, x, y, true);
-    pressed = "";
-    acted = false;
-    if (mode !== "stock" || modal) return;
-    const id = which(x, y);
-
-    pressed = id;
-    if (id.startsWith("row")) {
-      bin = +id.slice(3);
-      if (collectRow) {
-        acted = true;
-        if (!collect(g, g.fixtures[shelfId], bin))
-          return say("Choose a requested product");
-        save();
-        sound(470);
-        if (!g.phone?.items.some((a) => a.state === "wanted"))
-          return switchTo("shop");
-        focus();
-        draw();
-        return;
-      }
-      hold = reverse || !!g.boxes[carton];
-      holdTime = performance.now() + 260;
-    }
-  },
-  () => 0.5 + settings.sensitivity / 100,
-  (dx, dy, moved, cancel) => {
-    if (sweeping) {
-      sweeping = false;
-      cleaner.begin();
-      save();
-      draw();
-      return true;
-    }
-    if (mode !== "stock" || modal) return false;
-    if (cancel || acted) return true;
-    if (!moved && pressed.endsWith("Rack") && !collectRow) {
-      moved = true;
-      dx = pressed === "leftRack" ? 80 : -80;
-    }
-    if (moved) {
-      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) && !collectRow) {
-        const fs = shelves().sort((a, b) => a.z - b.z || a.x - b.x);
-        const f = fs[fs.indexOf(g.fixtures[shelfId]) + (dx < 0 ? 1 : -1)];
-        if (f) stockAt(g.fixtures.indexOf(f), false);
-      } else if (Math.abs(dy) > 32) {
-        bin = clamp(
-          bin + Math.sign(dy),
-          0,
-          g.fixtures[shelfId].bins.length - 1,
-        );
-        focus();
-        draw();
-      }
-    } else if (pressed.startsWith("tag") && !collectRow) {
-      const b = g.fixtures[shelfId].bins[+pressed.slice(3)];
-      if (b?.n) {
-        priced = b.sku;
-        priceDraft = { ...g, prices: g.prices.slice(), auto: g.auto.slice() };
-        modal = "tag";
-        draw();
-      } else say("Tap products or hold the shelf to stock");
-    } else if (pressed.startsWith("row") && !collectRow) moveItem();
-    else if (!pressed) switchTo("shop");
-    return true;
-  },
-);
 let flying: N | undefined,
   age = 0;
 function moveItem() {
@@ -1009,7 +893,7 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.9", "light") +
+      B("settings", "Settings · v0.9.1", "light") +
       "</div>";
   else if (mode === "mop" || mode === "petting")
     s =
@@ -1591,12 +1475,12 @@ function countdown() {
     .toISOString()
     .slice(11, 19);
 }
-setInterval(() => {
-  if (modal === "daily") {
+function rewardTick() {
+  if (!document.hidden && modal === "daily") {
     if (canClaim() && document.querySelector("#countdown")) draw();
     else updateText(document.querySelector("#countdown"), countdown());
   }
-}, 1000);
+}
 function notes() {
   const back = B("resume", "Close", "light");
   if (modal === "daily")
@@ -2050,7 +1934,7 @@ function dialog() {
   if (modal === "settings")
     return panel(
       back +
-        "<h3>Settings · v0.9</h3>" +
+        "<h3>Settings · v0.9.1</h3>" +
         settingsPanel() +
         B("importSave", "Import", "light") +
         (saved
@@ -2260,7 +2144,7 @@ function resize() {
         (settings.battery === "On"
           ? 720
           : settings.quality === "Low"
-            ? 840
+            ? 680
             : settings.quality === "High"
               ? 1660
               : 1220),
@@ -2613,7 +2497,7 @@ ui.onclick = (e) => {
     return;
   } else if (id.startsWith("opt-")) {
     configure(id.slice(4));
-    resize();
+    if (entered) resize();
   } else if (id.startsWith("buy"))
     return select(
       fixture(
@@ -2673,8 +2557,9 @@ ui.onclick = (e) => {
         if (saved) start(saved);
         return;
       case "home":
-        save();
-        return switchTo("menu");
+        // Release the complete WebGL context and its event listeners.
+        if (save()) location.reload();
+        return;
       case "full":
         if (document.fullscreenElement) document.exitFullscreen();
         else
@@ -2837,247 +2722,9 @@ ui.onclick = (e) => {
   )
     a.scrollTop = scroll;
 };
-let last = 0,
+let lastHud = 0,
+  last = 0,
   autosave = 0;
-window.addEventListener("resize", resize);
-document.addEventListener("visibilitychange", () => {
-  last = 0;
-  stop();
-  save();
-});
-window.addEventListener("pagehide", save);
-resize();
-await progress("Almost ready!");
-room.p.setEnabled(false);
-bench.p.setEnabled(false);
-storage.p.setEnabled(false);
-view.stock.setEnabled(false);
-till.p.setEnabled(false);
-frame("menu", home(), 1, 0);
-scene.render();
-await scene.whenReadyAsync();
-scene.render();
-clearTimeout(window.watchdog);
-await progress("Ready!");
-switchTo("menu");
-boot.style.opacity = "0";
-boot.style.pointerEvents = "none";
-boot.addEventListener("transitionend", () => {
-  if (boot.style.opacity === "0") boot.remove();
-});
-engine.runRenderLoop(() => {
-  const now = performance.now() / 1000;
-  if (document.hidden || (settings.battery === "On" && now - last < 0.04))
-    return;
-  // Avoid spending a full render budget on a frozen scene beneath a modal.
-  const staticPanel =
-    modal && !previewBody && sample < 0 && mode !== "day" && mode !== "menu";
-  if (staticPanel && now - last < 0.125) return;
-  const real = last ? Math.max(0, now - last) : 0;
-  if (!staticPanel) measureFrame(real);
-  const dt = Math.min(0.14, real);
-  last = now;
-  t += dt;
-  frame(
-    sample >= 30
-      ? "day"
-      : modal === "dress"
-        ? "till"
-        : mode === "till" && front?.drawer
-          ? "drawer"
-          : mode,
-    mode === "mop" && cleaner.active
-      ? { x: cleaner.active.x * X, y: cleaner.active.z * Z, z: 1 }
-      : mode === "petting"
-        ? { x: dog.root.position.x, y: dog.root.position.z, z: 1 }
-        : camera(),
-    dt,
-    t,
-  );
-  illuminate(
-    g.minutes,
-    modal === "dress" ? [true, true] : g.lamps,
-    modal === "dress" ? "menu" : mode,
-    dt,
-  );
-  if (previewBody) {
-    previewBody.root.rotation.y = 0.35 * Math.sin(t);
-    previewBody.walk(t, false);
-  }
-
-  if (mode === "menu" || mode === "day") streetView.tick(t);
-  else if (!modal && g.phase !== "Report") {
-    if (hold && mode === "stock" && performance.now() >= holdTime) {
-      acted = true;
-      // Preserve the nominal rhythm across frame boundaries, never burst after a stall.
-      holdTime = Math.max(performance.now(), holdTime + 125);
-      moveItem();
-    }
-    if (mode === "stock" && flying && !flying.isDisposed()) {
-      age += dt;
-      const u = clamp(age / 0.12, 0, 1);
-      flying.position.copyFrom(
-        V.Lerp(
-          new V(1.32, 0.81, -1.78),
-          new V(0, 0.3 + bin * 0.78, -0.32),
-          reverse ? 1 - u : u,
-        ),
-      );
-      flying.position.y += 0.4 * Math.sin(Math.PI * u);
-      if (u === 1) flying.dispose();
-    }
-    view.tick(dt);
-    cleaner.sync(g);
-    if (mode !== "edit")
-      dog.tick(g, mode === "petting" && t - lastStroke < 1 ? 0 : dt, t);
-
-    if (
-      deliveryStep(g, real, (s) => {
-        if (settings.alerts === "On" && s === "At the door!") {
-          sound(660, 0.24);
-          setTimeout(() => sound(880, 0.35), 120);
-        }
-        say(s);
-      })
-    ) {
-      dirty = true;
-      save();
-      if (mode === "stock" && !hold) {
-        focus();
-        draw();
-      } else if (!modal && ["shop", "basement"].includes(mode)) draw();
-    }
-    updateText(document.querySelector("#eta"), eta());
-    const unloading = storage.tick(g, t);
-    const running = g.phase !== "Morning";
-    const activeTime =
-      openedAt === undefined
-        ? real
-        : Math.min(real, Math.max(0, now - openedAt));
-    if (settings.dirt === "On") dirtStep(g, activeTime);
-    if (running && clockStep(g, activeTime)) {
-      save();
-      draw();
-    }
-    const selectedShelf = mode === "stock" ? g.fixtures[shelfId] : undefined;
-    const heldBox = selectedShelf ? g.boxes[carton] : undefined;
-    const before = selectedShelf?.bins.map((b) => b.n);
-    const near = running && guests.tick(g, dt, t);
-    if (
-      selectedShelf &&
-      before?.some((n, i) => n !== selectedShelf.bins[i].n)
-    ) {
-      focus(true, false);
-      draw();
-    }
-    const pickup = bench.tick(g.phone, dt, t);
-    if (mode === "packing" && g.phone?.sealed && g.phone.progress > 1.4)
-      switchTo("shop");
-    if (courierStep(g, dt)) {
-      say("Courier collected your parcel · +25 XP");
-      save();
-      if (!modal) draw();
-    }
-    room.door(g.phase === "Open", near || unloading || pickup, dt);
-    if (running) {
-      updateText(document.querySelector("#closing"), closingText());
-      const clockNode = document.querySelector("#clock");
-      if (clockNode && clockNode.textContent !== clock())
-        clockNode.textContent = clock();
-      if (
-        g.phase === "Closing" &&
-        guests.empty() &&
-        !g.departures.length &&
-        !finishingTasks(g) &&
-        !g.queue.length &&
-        !g.trips.length &&
-        !g.phone?.sealed &&
-        !modal &&
-        !sweeping &&
-        mode === "shop" &&
-        (settings.jobs === "Off" || (jobsLeft -= Math.min(real, 1)) <= 0)
-      ) {
-        toast.hidden = true;
-        closeDay(g);
-        if (g.history.at(-1)?.day !== g.day)
-          g.history.push({
-            day: g.day,
-            log: g.log,
-            reviews: g.reviews,
-            cash: g.cash,
-          });
-        save();
-        draw();
-      }
-    }
-    if (!["Report"].includes(g.phase)) {
-      const hadCall = !!g.phone,
-        appointments = g.log.appointments;
-      const result = staffTick(
-        g,
-        room.p,
-        dt,
-        t,
-        mode,
-        storage.p,
-        (i) => (running ? ready(i) : undefined),
-        lane,
-        cleaner.active,
-        settle,
-        selectedShelf ? { shelf: selectedShelf, box: heldBox } : undefined,
-      );
-      if (appointments < g.log.appointments && mode === "shop")
-        say("Grooming complete · +₱200");
-      if (!hadCall && g.phone && mode === "shop")
-        say("Phone order · Open Notebook");
-      if (result) {
-        // Stockers may have just consumed an earlier box and shifted the array.
-        if (heldBox) carton = Math.max(0, g.boxes.indexOf(heldBox));
-        dirty = true;
-        save();
-        if (!modal && mode !== "edit") draw();
-      }
-    }
-    if (mode === "till") {
-      const q = ready(lane);
-      if (front !== q) {
-        front = q;
-        till.refresh(q);
-        draw();
-      }
-      till.tick(dt, t, guests.waiting(g, lane));
-      const c = document.querySelector<HTMLElement>("#combo");
-      if (c && q) {
-        const left = Math.max(0, settings.window - (t - q.last));
-        const combo =
-          left && q.streak
-            ? (q.streak >= 10 ? "Amazing! " : q.streak >= 5 ? "Great! " : "") +
-              q.streak +
-              "× · " +
-              left.toFixed(1) +
-              "s"
-            : "";
-        updateText(c, combo);
-      }
-    }
-    if (
-      draft &&
-      mode === "edit" &&
-      Math.floor(t * 3) !== Math.floor((t - dt) * 3)
-    )
-      preview();
-    if (dirty && ["shop", "basement", "edit"].includes(mode)) {
-      refresh();
-      if (modal === "order") updateCart();
-    }
-    if ((autosave += dt) > 5) {
-      autosave = 0;
-      save();
-    }
-  }
-  scene.render();
-});
-
 function cashierTitle(w: Worker) {
   const i = stations(g).indexOf(w),
     desk = counters(g)[i];
@@ -3753,3 +3400,414 @@ function importSave() {
   };
   input.click();
 }
+
+// Install the DOM menu and save controls before importing any WebGL code.
+// A single gate also prevents rapid taps from creating multiple engines.
+let entered = false;
+let enter!: (game: Game) => void;
+const selection = new Promise<Game>((resolve) => {
+  enter = resolve;
+});
+clearTimeout(window.watchdog);
+document.body.classList.add("lobby");
+draw();
+boot.hidden = true;
+const selectedGame = await selection;
+document.body.classList.remove("lobby");
+await progress("Preparing the 3D shop");
+const {
+  finishingTasks,
+  wages,
+  office,
+  manage,
+  staffTick,
+  resetStaff,
+  workerBlocks,
+  janitorial,
+  puppy,
+  trimLabelCache,
+  lighting,
+  cam,
+  canvas,
+  engine,
+  scene,
+  person,
+  node,
+  bag,
+  pack,
+  V,
+  box,
+  label,
+  milk,
+  pine,
+  packing,
+  depot,
+  street,
+  shop,
+  storeView,
+  furniture,
+  X,
+  Z,
+  frame,
+  controls,
+  home,
+  clamp,
+  life,
+  names,
+  checkout,
+  studio,
+  swatches,
+} = await import("./runtime");
+resize();
+await progress("Setting the shop signs");
+await Promise.all(
+  [600, 700].map((w) => document.fonts.load(w + " 30px Fredoka")),
+);
+await progress("Getting products ready");
+const streetView = street();
+await progress("Loading furniture");
+const room = shop(),
+  bench = packing(room.p),
+  storage = depot(room.p),
+  view = storeView(room.p);
+const finish = studio(room.p, streetView.p);
+await progress("Preparing shop lighting");
+let till: ReturnType<typeof checkout>;
+await progress("Welcoming our furry friends");
+const illuminate = lighting(room.p, storage.p);
+const cleaner = janitorial(room.p),
+  dog = puppy(room.p);
+const guests = life(
+  room.p,
+  () => {
+    dirty = true;
+    save();
+    if (mode === "shop" && !modal) draw();
+  },
+  (s) => {
+    if (s.endsWith("sold out")) {
+      if (mode === "shop" && !modal) say(s);
+      return;
+    }
+    sound(670);
+    setTimeout(() => sound(905, 0.18, false, 0.6), 104);
+    if (mode === "shop" && !modal) say(s);
+  },
+);
+controls(
+  camera,
+  () => !modal && ["shop", "basement", "edit", "mop", "petting"].includes(mode),
+  save,
+  tap,
+  drag,
+  stop,
+  () => sweeping || mode === "mop" || mode === "petting",
+  () => (mode === "basement" ? 4.8 : 4.8 + g.wing * X),
+  (x, y) => {
+    if (mode === "shop" && !modal && g.dirt.length)
+      cleaner.sweep(g, x, y, true);
+    pressed = "";
+    acted = false;
+    if (mode !== "stock" || modal) return;
+    const id = which(x, y);
+
+    pressed = id;
+    if (id.startsWith("row")) {
+      bin = +id.slice(3);
+      if (collectRow) {
+        acted = true;
+        if (!collect(g, g.fixtures[shelfId], bin))
+          return say("Choose a requested product");
+        save();
+        sound(470);
+        if (!g.phone?.items.some((a) => a.state === "wanted"))
+          return switchTo("shop");
+        focus();
+        draw();
+        return;
+      }
+      hold = reverse || !!g.boxes[carton];
+      holdTime = performance.now() + 260;
+    }
+  },
+  () => 0.5 + settings.sensitivity / 100,
+  (dx, dy, moved, cancel) => {
+    if (sweeping) {
+      sweeping = false;
+      cleaner.begin();
+      save();
+      draw();
+      return true;
+    }
+    if (mode !== "stock" || modal) return false;
+    if (cancel || acted) return true;
+    if (!moved && pressed.endsWith("Rack") && !collectRow) {
+      moved = true;
+      dx = pressed === "leftRack" ? 80 : -80;
+    }
+    if (moved) {
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) && !collectRow) {
+        const fs = shelves().sort((a, b) => a.z - b.z || a.x - b.x);
+        const f = fs[fs.indexOf(g.fixtures[shelfId]) + (dx < 0 ? 1 : -1)];
+        if (f) stockAt(g.fixtures.indexOf(f), false);
+      } else if (Math.abs(dy) > 32) {
+        bin = clamp(
+          bin + Math.sign(dy),
+          0,
+          g.fixtures[shelfId].bins.length - 1,
+        );
+        focus();
+        draw();
+      }
+    } else if (pressed.startsWith("tag") && !collectRow) {
+      const b = g.fixtures[shelfId].bins[+pressed.slice(3)];
+      if (b?.n) {
+        priced = b.sku;
+        priceDraft = { ...g, prices: g.prices.slice(), auto: g.auto.slice() };
+        modal = "tag";
+        draw();
+      } else say("Tap products or hold the shelf to stock");
+    } else if (pressed.startsWith("row") && !collectRow) moveItem();
+    else if (!pressed) switchTo("shop");
+    return true;
+  },
+);
+window.addEventListener("resize", resize);
+document.addEventListener("visibilitychange", () => {
+  last = 0;
+  stop();
+  save();
+});
+window.addEventListener("pagehide", save);
+resize();
+await progress("Almost ready!");
+room.p.setEnabled(false);
+bench.p.setEnabled(false);
+storage.p.setEnabled(false);
+view.stock.setEnabled(false);
+
+frame("day", home(), 1, 0);
+scene.render();
+await scene.whenReadyAsync();
+await progress("Ready!");
+ui.inert = false;
+start(selectedGame);
+scene.render();
+clearTimeout(window.watchdog);
+boot.remove();
+window.setInterval(rewardTick, 1000);
+engine.runRenderLoop(() => {
+  const now = performance.now() / 1000;
+  if (document.hidden || (settings.battery === "On" && now - last < 0.04))
+    return;
+  // Avoid spending a full render budget on a frozen scene beneath a modal.
+  const staticPanel = modal && !previewBody && sample < 0;
+  if (staticPanel && now - last < 0.25) return;
+  const real = last ? Math.max(0, now - last) : 0;
+  if (!staticPanel) measureFrame(real);
+  const dt = Math.min(0.14, real);
+  last = now;
+  t += dt;
+  frame(
+    sample >= 30
+      ? "day"
+      : modal === "dress"
+        ? "till"
+        : mode === "till" && front?.drawer
+          ? "drawer"
+          : mode,
+    mode === "mop" && cleaner.active
+      ? { x: cleaner.active.x * X, y: cleaner.active.z * Z, z: 1 }
+      : mode === "petting"
+        ? { x: dog.root.position.x, y: dog.root.position.z, z: 1 }
+        : camera(),
+    dt,
+    t,
+  );
+  illuminate(
+    g.minutes,
+    modal === "dress" ? [true, true] : g.lamps,
+    modal === "dress" ? "menu" : mode,
+    dt,
+  );
+  if (previewBody) {
+    previewBody.root.rotation.y = 0.35 * Math.sin(t);
+    previewBody.walk(t, false);
+  }
+
+  if (mode === "menu" || mode === "day") streetView.tick(t);
+  else if (!modal && g.phase !== "Report") {
+    if (hold && mode === "stock" && performance.now() >= holdTime) {
+      acted = true;
+      // Preserve the nominal rhythm across frame boundaries, never burst after a stall.
+      holdTime = Math.max(performance.now(), holdTime + 125);
+      moveItem();
+    }
+    if (mode === "stock" && flying && !flying.isDisposed()) {
+      age += dt;
+      const u = clamp(age / 0.12, 0, 1);
+      flying.position.copyFrom(
+        V.Lerp(
+          new V(1.32, 0.81, -1.78),
+          new V(0, 0.3 + bin * 0.78, -0.32),
+          reverse ? 1 - u : u,
+        ),
+      );
+      flying.position.y += 0.4 * Math.sin(Math.PI * u);
+      if (u === 1) flying.dispose();
+    }
+    view.tick(dt);
+    cleaner.sync(g);
+    if (mode !== "edit")
+      dog.tick(g, mode === "petting" && t - lastStroke < 1 ? 0 : dt, t);
+
+    if (
+      deliveryStep(g, real, (s) => {
+        if (settings.alerts === "On" && s === "At the door!") {
+          sound(660, 0.24);
+          setTimeout(() => sound(880, 0.35), 120);
+        }
+        say(s);
+      })
+    ) {
+      dirty = true;
+      save();
+      if (mode === "stock" && !hold) {
+        focus();
+        draw();
+      } else if (!modal && ["shop", "basement"].includes(mode)) draw();
+    }
+    if (g.pending.length && Math.floor(now * 4) !== Math.floor(lastHud * 4))
+      updateText(document.querySelector("#eta"), eta());
+    lastHud = now;
+    const unloading = storage.tick(g, t);
+    const running = g.phase !== "Morning";
+    const activeTime =
+      openedAt === undefined
+        ? real
+        : Math.min(real, Math.max(0, now - openedAt));
+    if (settings.dirt === "On") dirtStep(g, activeTime);
+    const previousSlot = Math.floor((g.minutes + 1e-7) / 10);
+    if (running && clockStep(g, activeTime)) {
+      save();
+      draw();
+    }
+    const selectedShelf = mode === "stock" ? g.fixtures[shelfId] : undefined;
+    const heldBox = selectedShelf ? g.boxes[carton] : undefined;
+    const before = selectedShelf?.bins.map((b) => b.n);
+    const near = running && guests.tick(g, dt, t);
+    if (
+      selectedShelf &&
+      before?.some((n, i) => n !== selectedShelf.bins[i].n)
+    ) {
+      focus(true, false);
+      draw();
+    }
+    const pickup = bench.tick(g.phone, dt, t);
+    if (mode === "packing" && g.phone?.sealed && g.phone.progress > 1.4)
+      switchTo("shop");
+    if (courierStep(g, dt)) {
+      say("Courier collected your parcel · +25 XP");
+      save();
+      if (!modal) draw();
+    }
+    room.door(g.phase === "Open", near || unloading || pickup, dt);
+    if (running) {
+      if (g.phase === "Closing")
+        updateText(document.querySelector("#closing"), closingText());
+      if (previousSlot !== Math.floor((g.minutes + 1e-7) / 10))
+        updateText(document.querySelector("#clock"), clock());
+      if (
+        g.phase === "Closing" &&
+        guests.empty() &&
+        !g.departures.length &&
+        !finishingTasks(g) &&
+        !g.queue.length &&
+        !g.trips.length &&
+        !g.phone?.sealed &&
+        !modal &&
+        !sweeping &&
+        mode === "shop" &&
+        (settings.jobs === "Off" || (jobsLeft -= Math.min(real, 1)) <= 0)
+      ) {
+        toast.hidden = true;
+        closeDay(g);
+        if (g.history.at(-1)?.day !== g.day)
+          g.history.push({
+            day: g.day,
+            log: g.log,
+            reviews: g.reviews,
+            cash: g.cash,
+          });
+        save();
+        draw();
+      }
+    }
+    if (!["Report"].includes(g.phase)) {
+      const hadCall = !!g.phone,
+        appointments = g.log.appointments;
+      const result = staffTick(
+        g,
+        room.p,
+        dt,
+        t,
+        mode,
+        storage.p,
+        (i) => (running ? ready(i) : undefined),
+        lane,
+        cleaner.active,
+        settle,
+        selectedShelf ? { shelf: selectedShelf, box: heldBox } : undefined,
+      );
+      if (appointments < g.log.appointments && mode === "shop")
+        say("Grooming complete · +₱200");
+      if (!hadCall && g.phone && mode === "shop")
+        say("Phone order · Open Notebook");
+      if (result) {
+        // Stockers may have just consumed an earlier box and shifted the array.
+        if (heldBox) carton = Math.max(0, g.boxes.indexOf(heldBox));
+        dirty = true;
+        save();
+        if (!modal && mode !== "edit") draw();
+      }
+    }
+    if (mode === "till") {
+      const q = ready(lane);
+      if (front !== q) {
+        front = q;
+        till.refresh(q);
+        draw();
+      }
+      till.tick(dt, t, guests.waiting(g, lane));
+      const c = document.querySelector<HTMLElement>("#combo");
+      if (c && q) {
+        const left = Math.max(0, settings.window - (t - q.last));
+        const combo =
+          left && q.streak
+            ? (q.streak >= 10 ? "Amazing! " : q.streak >= 5 ? "Great! " : "") +
+              q.streak +
+              "× · " +
+              left.toFixed(1) +
+              "s"
+            : "";
+        updateText(c, combo);
+      }
+    }
+    if (
+      draft &&
+      mode === "edit" &&
+      Math.floor(t * 3) !== Math.floor((t - dt) * 3)
+    )
+      preview();
+    if (dirty && ["shop", "basement", "edit"].includes(mode)) {
+      refresh();
+      if (modal === "order") updateCart();
+    }
+    if ((autosave += dt) > 5) {
+      autosave = 0;
+      trimLabelCache();
+      save();
+    }
+  }
+  scene.render();
+});

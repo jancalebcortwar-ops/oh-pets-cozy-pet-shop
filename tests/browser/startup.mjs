@@ -25,6 +25,30 @@ try {
       if (label && window.stages.at(-1) !== label) window.stages.push(label);
     }).observe(document, { subtree: true, childList: true });
   }, legacy);
+  // A browser with no usable GL must still reach settings and expose Retry.
+  const blocked = await browser.newPage({
+    viewport: { width: 873, height: 393 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await blocked.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      if (type.includes("webgl")) return null;
+      return get.call(this, type, ...args);
+    };
+  });
+  await blocked.goto("http://localhost:4198/oh-pets-cozy-pet-shop/");
+  await blocked.tap("#settings");
+  await blocked.tap("#resume");
+  await blocked.tap("#new");
+  await blocked.tap("#start");
+  await blocked.waitForSelector("#retry");
+  assert.equal(
+    await blocked.evaluate(() => localStorage.getItem("ohpets.v9")),
+    null,
+  );
+  await blocked.close();
   await p.route("**/main-*.js", (route) => route.abort());
   await p.goto("http://localhost:4198/oh-pets-cozy-pet-shop/");
   await p.waitForSelector("#retry");
@@ -36,11 +60,26 @@ try {
   await p.unroute("**/main-*.js");
   await p.tap("#retry");
   await p.waitForSelector("#continue", { timeout: 60000 });
+  assert.equal(await p.evaluate(() => localStorage.getItem("ohpets.v9")), null);
+  await p.tap("#settings");
+  assert.equal(await p.innerText("#opt-quality"), "Low");
+  await p.tap("#opt-quality");
+  assert.equal(await p.innerText("#opt-quality"), "Medium");
+  await p.tap("#resume");
+  await p.route("**/runtime-*.js", (route) => route.abort());
+  await p.tap("#continue");
+  await p.waitForSelector("#retry");
+  assert.equal(await p.evaluate(() => localStorage.getItem("ohpets.v9")), null);
+  await p.unroute("**/runtime-*.js");
+  await p.tap("#retry");
+  await p.tap("#settings");
+  assert.equal(await p.innerText("#opt-quality"), "Medium");
+  await p.tap("#resume");
+  await p.tap("#continue");
+  await p.waitForSelector("#boot", { state: "detached" });
   const stages = await p.evaluate(() => window.stages);
   console.log(stages);
   assert.ok(stages[0].endsWith("0%") && stages.at(-1).endsWith("100%"));
-  assert.equal(await p.evaluate(() => localStorage.getItem("ohpets.v9")), null);
-  await p.tap("#continue");
   const migrated = await p.evaluate(() =>
     JSON.parse(localStorage.getItem("ohpets.v9")),
   );
