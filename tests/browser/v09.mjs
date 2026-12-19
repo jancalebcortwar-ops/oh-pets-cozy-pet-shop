@@ -37,7 +37,10 @@ try {
     await click("start");
     await click("back");
     assert.equal((await state()).cash, 200000);
+    assert.equal(await p.locator("#fold .alert9").innerText(), "2");
+    assert.equal(await p.locator("#prices").count(), 0);
     await click("fold");
+    assert.equal(await p.locator("#mail .alert9").innerText(), "2");
     await shot("hud");
     await click("daily");
     await shot("daily");
@@ -58,10 +61,24 @@ try {
     await click("book");
     await click("page0");
     await shot("album");
+    for (let i = 1; i < 6; i++) {
+      await click("page" + i);
+      assert.ok(await p.locator("article").isVisible());
+    }
     await click("resume");
     await p.setViewportSize({ width: 873, height: 393 });
     await click("settings");
     await shot("settings");
+    await p.locator("#sensitivity").fill("75");
+    await click("opt-alerts");
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const o = JSON.parse(localStorage.getItem("ohpets.options9"));
+        return [o.sensitivity, o.alerts];
+      }),
+      [75, "Off"],
+    );
+    await click("opt-alerts");
     await click("resume");
   }
   const g = fresh("Pawberry");
@@ -69,6 +86,8 @@ try {
   g.fixtures.push(fixture(19, 0, 2), fixture(19, 1, 2));
   storeBox(g, { sku: 0, n: 2, credits: 2 });
   g.dirt = [{ x: 0, z: 0, bits: 65535, style: 2 }];
+  g.dirt.push({ x: -1, z: 0, bits: 65535, style: 0 });
+  g.clean = false;
   delete g.dirtIn;
   delete g.arrival;
   await p.addInitScript((g) => {
@@ -94,13 +113,28 @@ try {
       type,
       touchPoints: x ? [{ x, y, id: 1 }] : [],
     });
+  await p.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    window.stockTimes = [];
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "ohpets.v9") {
+        const n = JSON.parse(v).log.stocked;
+        if (n > stockTimes.length) stockTimes.push(performance.now());
+      }
+      return original.call(this, k, v);
+    };
+  });
   await touch("touchStart", 480, 258);
   await p.waitForFunction(
     () => !JSON.parse(localStorage.getItem("ohpets.v9")).boxes.length,
   );
   await touch("touchEnd");
   await shot("stocked");
-  console.log((await state()).fixtures[1].bins);
+  assert.equal((await state()).fixtures[1].bins[1].n, 2);
+  console.log(
+    "Observed hold interval (ms)",
+    await p.evaluate(() => stockTimes[1] - stockTimes[0]),
+  );
   assert.equal((await state()).boxes.length, 0);
   const before = await state();
   await p.touchscreen.tap(480, 347);
@@ -116,11 +150,12 @@ try {
   await p.touchscreen.tap(896, 310);
   await p.waitForSelector("#toggle", { timeout: 16000 });
   await wait(1800);
-  await touch("touchStart", 410, 315);
+  await touch("touchStart", 337, 315);
   await touch("touchMove", 560, 315);
   await touch("touchEnd");
   await shot("clean");
-  console.log("dirt", (await state()).dirt);
+  assert.equal((await state()).log.cleaned, 2);
+  assert.deepEqual((await state()).camera, g.camera);
   assert.equal((await state()).dirt.length, 0);
   await p.setViewportSize({ width: 1280, height: 720 });
   await p.evaluate(() => {
@@ -136,6 +171,13 @@ try {
   await p.waitForSelector("#next", { timeout: 90000 });
   await shot("loss");
   assert.equal((await state()).minutes, 1260);
+  await click("openNotes");
+  await click("page5");
+  await p.locator("summary").first().click();
+  assert.ok(
+    (await p.locator("article").innerText()).includes("Cash transactions"),
+  );
+  await click("resume");
   await click("next");
   assert.equal((await state()).day, 2);
   assert.deepEqual(errors, []);

@@ -126,6 +126,13 @@ const money = (n: number) =>
 const B = (id: string, text: string, css = "", off = false) =>
   '<button id="' +
   id +
+  (id === "fold"
+    ? '" aria-label="Shop menu" aria-expanded="' + !folded
+    : id === "center"
+      ? '" aria-label="Center camera'
+      : id === "settings" && mode === "shop"
+        ? '" aria-label="Pause and settings'
+        : "") +
   '" class="' +
   css +
   '" ' +
@@ -478,7 +485,7 @@ function start(game: Game) {
   guests.reset(g);
   switchTo(g.phase === "Morning" ? "day" : "shop");
 }
-function focus(open = false) {
+function focus(open = false, audible = open) {
   const f = g.fixtures[shelfId];
   if (!f) return;
   carton = clamp(carton, 0, Math.max(0, g.boxes.length - 1));
@@ -491,7 +498,7 @@ function focus(open = false) {
       : -1,
     open,
   );
-  if (open) {
+  if (audible) {
     sound(225, 0.12);
     rustle(920, 0.38, 0.33);
   }
@@ -957,7 +964,14 @@ function updateCart() {
   });
 }
 let drawerTicket: Ticket | undefined;
+// A resume tap can land between two frames. Exclude the part of that frame
+// spent in a blocking menu or in morning preparation.
+let openedAt: number | undefined;
 function draw() {
+  if (modal || g.phase !== "Open" || mode === "menu" || mode === "day")
+    openedAt = undefined;
+  else openedAt ??= performance.now() / 1000;
+
   document.body.classList.toggle("reduced", settings.reducedEffects === "On");
   if (
     modal === "prices" &&
@@ -2855,8 +2869,12 @@ engine.runRenderLoop(() => {
   const now = performance.now() / 1000;
   if (document.hidden || (settings.battery === "On" && now - last < 0.04))
     return;
-  const real = last ? now - last : 0;
-  measureFrame(real);
+  // Avoid spending a full render budget on a frozen scene beneath a modal.
+  const staticPanel =
+    modal && !previewBody && sample < 0 && mode !== "day" && mode !== "menu";
+  if (staticPanel && now - last < 0.125) return;
+  const real = last ? Math.max(0, now - last) : 0;
+  if (!staticPanel) measureFrame(real);
   const dt = Math.min(0.14, real);
   last = now;
   t += dt;
@@ -2932,8 +2950,12 @@ engine.runRenderLoop(() => {
     updateText(document.querySelector("#eta"), eta());
     const unloading = storage.tick(g, t);
     const running = g.phase !== "Morning";
-    if (settings.dirt === "On") dirtStep(g, real);
-    if (running && clockStep(g, real)) {
+    const activeTime =
+      openedAt === undefined
+        ? real
+        : Math.min(real, Math.max(0, now - openedAt));
+    if (settings.dirt === "On") dirtStep(g, activeTime);
+    if (running && clockStep(g, activeTime)) {
       save();
       draw();
     }
@@ -2945,7 +2967,7 @@ engine.runRenderLoop(() => {
       selectedShelf &&
       before?.some((n, i) => n !== selectedShelf.bins[i].n)
     ) {
-      focus(true);
+      focus(true, false);
       draw();
     }
     const pickup = bench.tick(g.phone, dt, t);
