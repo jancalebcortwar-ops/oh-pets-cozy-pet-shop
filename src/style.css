@@ -1320,3 +1320,24 @@ body:has(.receipt9) output {
   max-width: 88vw;
   overflow: auto;
 }
+
+/* No WebGL surface or animated layers in the launch menu. */
+.lobby canvas { display: none; }
+.lobby main {
+  background:
+    radial-gradient(circle at 76% 50%, #fff9de 0 28%, transparent 28.1%),
+    linear-gradient(120deg, #ffedcf, #bcebd9 65%, #8ed6ca);
+}
+.lobby main::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 74%;
+  width: min(43vw, 73vh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: url("/ohpets-icon.png") center / contain no-repeat;
+  border-radius: 24%;
+  box-shadow: 0 1.6vh 3vh #4e70582b;
+  pointer-events: none;
+}

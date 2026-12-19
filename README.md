@@ -1,4 +1,4 @@
-# Oh! Pets: Cozy Pet Shop · v0.9 development
+# Oh! Pets: Cozy Pet Shop · v0.9.1 mobile startup hotfix
 
 A single-player landscape management sim built with Babylon.js, TypeScript and Vite. Models, signs, packaging, sounds and music are procedural. Fredoka and Nunito are bundled via Fontsource. No payment or banking service is involved.
 
@@ -6,7 +6,9 @@ A single-player landscape management sim built with Babylon.js, TypeScript and V
 
 ## Opening the shop
 
-The official icon is bundled locally and appears in the initial HTML while the 3D module loads. The percentage counts eight equal initialization milestones including settings, save checks, fonts, scene construction, characters and rendering readiness. It measures completed stages, not bytes or time remaining. **Retry** reloads the page if the game module fails or startup stalls. Music and sound start after a gesture. **Reduced Effects** disables the splash animations.
+The HTML splash uses the locally bundled official icon. The menu, saved-shop check and settings work without WebGL. On touch devices the default is Low unless a preference has been saved. Choose a preset in **Settings** before entering a shop.
+
+After **Create shop** or **Continue Game**, the game imports the 3D runtime and reports eight initialization milestones. Register geometry and visiting customers load on demand. **Retry** reloads the page if the menu or runtime fails. Music and sound start after a gesture. **Reduced Effects** disables the splash animations.
 
 Open **Settings** with the pause button. Auto adjusts the rendering resolution to the device. Tune camera sensitivity, notification sounds and volume here. Choose Low for lighter models, smaller textures, fewer street details and reduced rendering resolution. High uses more detailed curved surfaces, a larger floor texture and additional material highlights. Resolution changes immediately. Reload for geometry and texture changes. Battery saver limits rendering frequency and resolution.
 

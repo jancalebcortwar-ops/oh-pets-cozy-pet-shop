@@ -476,8 +476,13 @@ export function level(g: Game) {
   return low;
 }
 export function upgrade8(old: Game | null) {
+  return migrateParsedSave(old && structuredClone(old));
+}
+
+// The caller owns this freshly parsed object. Avoid cloning a full career
+// history at launch, but retain upgrade8's copy semantics for live games.
+export function migrateParsedSave(old: Game | null) {
   if (!old || !Array.isArray(old.fixtures)) return null;
-  old = structuredClone(old);
   old.design ??= designs();
   old.dirtIn ??= 180;
   old.arrival ??= false;

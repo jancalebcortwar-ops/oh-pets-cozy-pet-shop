@@ -18,7 +18,12 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { goods } from "./game";
 export { N, V };
 export const canvas = document.querySelector("canvas")!;
-export const engine = new Engine(canvas, true, { stencil: false }, false);
+export const engine = new Engine(
+  canvas,
+  settings.quality !== "Low",
+  { stencil: false },
+  false,
+);
 export const scene = new Scene(engine);
 scene.clearColor = new Color4(0.63, 0.87, 0.96, 1);
 scene.skipPointerMovePicking = true;
@@ -166,13 +171,33 @@ function texture(
   if (mats.has(key)) return mat(key);
   const m = mat(key);
   m.diffuseColor = Color3.White();
-  const tex = new DynamicTexture(key, { width: w, height: h }, scene, true);
-  draw(tex.getContext() as CanvasRenderingContext2D);
+  // Keep the editable register and small labels legible on the Low preset.
+  const scale = !detail && h >= 256 && key !== "art/screen" ? 0.5 : 1;
+  const tex = new DynamicTexture(
+    key,
+    { width: w * scale, height: h * scale },
+    scene,
+    !!detail,
+  );
+  const ctx = tex.getContext() as CanvasRenderingContext2D;
+  ctx.scale(scale, scale);
+  draw(ctx);
   tex.hasAlpha = true;
   tex.update();
   m.diffuseTexture = tex;
   m.useAlphaFromDiffuseTexture = true;
   return m;
+}
+// Historical price/quantity combinations can otherwise retain canvases forever.
+// Only collect after rendering, when merged meshes have their final material.
+export function trimLabelCache() {
+  if (mats.size < 160) return;
+  const active = new Set(scene.meshes.map((mesh) => mesh.material));
+  for (const [key, material] of mats) {
+    if (!key.includes("₱") || active.has(material)) continue;
+    mats.delete(key);
+    material.dispose(false, true);
+  }
 }
 export function shadow(
   p: N,

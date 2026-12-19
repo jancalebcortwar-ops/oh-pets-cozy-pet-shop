@@ -53,6 +53,7 @@ try {
     p.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
   await p.goto("http://localhost:4208/oh-pets-cozy-pet-shop/");
   await click("continue");
+  await p.waitForSelector("#boot", { state: "detached" });
   assert.equal((await state()).cash, g.cash);
   assert.ok((await state()).licenses.includes(11));
   await click("settings");
@@ -75,6 +76,7 @@ try {
   });
   await (await chooser).setFiles(file);
   await click("continue");
+  await p.waitForSelector("#boot", { state: "detached" });
   const after = await state();
   assert.deepEqual(after.boxes, g.boxes);
   assert.deepEqual(

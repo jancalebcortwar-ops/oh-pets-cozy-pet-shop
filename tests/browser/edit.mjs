@@ -49,6 +49,7 @@ try {
   await tap("back");
   await p.reload();
   await tap("continue");
+  await p.waitForSelector("#boot", { state: "detached" });
   assert.deepEqual((await state()).fixtures[1], { ...shelf, tier: 2 });
   assert.equal((await state()).stored.length, 0);
   assert.equal((await state()).cash, 160000);
