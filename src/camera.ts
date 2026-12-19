@@ -12,6 +12,8 @@ export function controls(
   gestureLocked: () => boolean,
   maxX: () => number,
   hold: (x: number, y: number) => void,
+  sensitivity: () => number,
+  release: (dx: number, dy: number, moved: boolean, cancel: boolean) => boolean,
 ) {
   const fingers = new Map<number, [number, number]>();
   let moved = false,
@@ -21,6 +23,10 @@ export function controls(
     const [a, b] = [...fingers.values()];
     return Math.hypot(a[0] - b[0], a[1] - b[1]);
   };
+  // Touch-generated clicks would otherwise target the panel just opened on pointerup.
+  canvas.addEventListener("touchstart", (e) => e.preventDefault(), {
+    passive: false,
+  });
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     sx = e.clientX;
@@ -45,22 +51,33 @@ export function controls(
     if (b && gestureLocked()) return;
     if (b) v.z = clamp((v.z * gap()) / b, 0.82, 1.64);
     else if (fingers.size === 1 && !drag(x, y)) {
-      v.x = clamp(v.x - ((x - a[0]) * 8) / innerHeight / v.z, -4.8, maxX());
-      v.y = clamp(v.y + ((y - a[1]) * 7) / innerHeight / v.z, -1.75, 1.5);
+      v.x = clamp(
+        v.x - ((x - a[0]) * 8 * sensitivity()) / innerHeight / v.z,
+        -4.8,
+        maxX(),
+      );
+      v.y = clamp(
+        v.y + ((y - a[1]) * 7 * sensitivity()) / innerHeight / v.z,
+        -1.75,
+        1.5,
+      );
     }
   };
   canvas.onpointerup = (e) => {
     if (!fingers.delete(e.pointerId)) return;
     stop();
+    if (release(e.clientX - sx, e.clientY - sy, moved, false)) return;
     if (!moved) tap(e.clientX, e.clientY);
     else save();
   };
   canvas.onpointercancel = () => {
     fingers.clear();
+    release(0, 0, true, true);
     stop();
   };
   window.addEventListener("blur", () => {
     fingers.clear();
+    release(0, 0, true, true);
     stop();
   });
   canvas.onwheel = (e) => {

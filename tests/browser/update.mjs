@@ -61,9 +61,8 @@ try {
     window.panel.scrollTop = 114;
     for (let i = 0; i < 8; i++) window.card.click();
   });
-  await wait(
-    () => JSON.parse(localStorage.getItem("ohpets.v9")).reviews.length > 0,
-  );
+  const paused = (await read()).minutes;
+  await p.waitForTimeout(1200);
   assert.deepEqual(
     await p.evaluate(() => [
       card === document.querySelector("#plus0"),
@@ -73,9 +72,12 @@ try {
     ]),
     [true, true, 114, "8"],
   );
-  assert.ok((await read()).minutes > 480);
+  assert.equal((await read()).minutes, paused);
   await click("resume");
   await wait(() => JSON.parse(localStorage.getItem("ohpets.v9")).visits >= 2);
+  await wait(
+    () => JSON.parse(localStorage.getItem("ohpets.v9")).reviews.length > 0,
+  );
   await shot("empty-arrivals");
   assert.equal((await read()).phone, null);
   assert.equal((await read()).reviews[0].bought, false);

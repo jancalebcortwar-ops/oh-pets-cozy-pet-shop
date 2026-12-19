@@ -4,7 +4,7 @@ import { fresh, ticket, totals } from "../../src/game.ts";
 import { hire } from "../../src/team.ts";
 import assert from "node:assert/strict";
 const before = process.argv.includes("--before"),
-  dir = "docs/v08/";
+  dir = "test-results/alpha/";
 const server = await preview({
   build: { outDir: process.env.PETS_DIST || "dist" },
   preview: { port: 4218, strictPort: true },
@@ -66,7 +66,8 @@ try {
   await click("till");
   await shot("queue");
   await click("back");
-  await click("prices");
+  await click("order");
+  await click("price0");
   await click("raise0");
   await shot("prices");
   const state = () =>

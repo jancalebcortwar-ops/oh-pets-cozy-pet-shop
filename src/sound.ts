@@ -8,7 +8,9 @@ export const settings = {
   dirt: "On",
   difficulty: "Cozy",
   reducedEffects: "Off",
-  quality:"Auto",alerts:"On",sensitivity:50,
+  quality: "Auto",
+  alerts: "On",
+  sensitivity: 50,
   battery: "Off",
   master: 85,
   brightness: 55,
@@ -20,7 +22,8 @@ try {
   Object.assign(
     settings,
     JSON.parse(
-      localStorage.getItem("ohpets.options9")??localStorage.getItem("ohpets.options8") ??
+      localStorage.getItem("ohpets.options9") ??
+        localStorage.getItem("ohpets.options8") ??
         localStorage.getItem("ohpets.options7") ??
         localStorage.getItem("ohpets.options") ??
         "{}",
@@ -37,7 +40,8 @@ const options = {
   dirt: ["On", "Off"],
   difficulty: ["Cozy", "Realistic", "Challenge"],
   reducedEffects: ["Off", "On"],
-  alerts:["On","Off"],quality:["Auto","Low","Medium","High"],
+  alerts: ["On", "Off"],
+  quality: ["Auto", "Low", "Medium", "High"],
   battery: ["Off", "On"],
   window: [1.5, 2, 3, 1],
   music: [0, 20, 40, 60, 80, 100],

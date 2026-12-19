@@ -17,6 +17,7 @@ try {
   const errors = [];
   p.on("pageerror", (e) => errors.push(e));
   const g = legacyShop("Chai");
+  g.dirtIn = 1; // Old save just before a scheduled spill.
   g.xp = 500;
   g.fixtures = [fixture(12, 2, -1, 2), fixture(0, 0, 2)];
   g.boxes = [{ sku: 22, n: 3, basement: true }];

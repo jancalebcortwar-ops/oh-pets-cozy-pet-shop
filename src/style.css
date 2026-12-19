@@ -992,3 +992,331 @@ article button[id^="sample"] {
 .accents small {
   font-size: 0.85rem;
 }
+/* V0.9 shop controls */
+header,
+footer {
+  left: max(1.6%, env(safe-area-inset-left));
+  right: max(1.6%, env(safe-area-inset-right));
+}
+.hud {
+  justify-content: space-between;
+  align-items: flex-start;
+  top: max(0.45rem, env(safe-area-inset-top));
+}
+.hud button,
+.hud .chip,
+.tools button,
+.tabs9 button {
+  font-size: 0.94rem;
+  min-height: 2.45rem;
+  padding: 0.3rem 0.62rem;
+}
+.hud progress,
+.receipt9 progress {
+  width: 3.4rem;
+  accent-color: #33b28b;
+}
+.center9 {
+  position: absolute;
+  left: 52%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#missionsTop {
+  font-size: 0.8rem;
+  min-height: 1.9rem;
+  margin-top: 0.24rem;
+}
+#stars {
+  color: #96510f;
+}
+#settings,
+.dock #staff {
+  background: linear-gradient(#7fceff, #3574b4);
+  color: #fff;
+}
+.dock #book,
+#mail {
+  background: linear-gradient(#bca2ee, #8361bc);
+  color: white;
+}
+.dock #order,
+#daily {
+  background: linear-gradient(#ffdf85, #f4ac45);
+  color: #603e30;
+}
+.dock button {
+  border-radius: 1.18rem;
+  padding: 0.6rem 0.84rem;
+  font-size: 1rem;
+}
+.tools {
+  top: 20%;
+  gap: 0.35rem;
+  max-height: 64%;
+}
+.tools button {
+  min-height: 2.65rem;
+}
+.alert9 {
+  display: inline-block;
+  background: #cc4543;
+  color: #fff;
+  border: 1px solid white;
+  border-radius: 2rem;
+  padding: 0.1rem 0.36rem;
+  margin-left: 0.18rem;
+}
+.guide {
+  pointer-events: auto;
+  bottom: 4.7rem;
+  font-size: 0.88rem;
+}
+output {
+  top: auto;
+  bottom: 6.9rem;
+}
+#delta {
+  top: 3.8rem;
+  bottom: auto;
+  left: auto;
+  right: 2%;
+  transform: none;
+}
+#eta {
+  left: 9%;
+  color: #603e30;
+  background: #ffdf85;
+}
+.tray {
+  pointer-events: auto;
+  overflow: auto;
+  justify-content: safe center;
+  padding: 0.25rem;
+}
+.tray button {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.92rem;
+}
+.tray svg {
+  width: 2.6rem;
+  height: 2rem;
+}
+.prefs,
+.receipt9,
+.days9,
+.album {
+  display: grid;
+  gap: 0.8rem;
+}
+.prefs {
+  grid-template-columns: repeat(3, 1fr);
+  text-align: left;
+}
+.prefs .row {
+  font-size: 0.92rem;
+  padding: 0.23rem 0;
+  min-height: 2.74rem;
+}
+.prefs input {
+  width: 7rem;
+}
+article:has(.prefs),
+article:has(.receipt9) {
+  width: min(94vw, 60rem);
+}
+article:has(.receipt9) {
+  padding: 0.75rem;
+  background: #f9e4be;
+}
+.receipt9 {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+.receipt9 > div,
+.days9 > div,
+.album > div,
+.prefs > div,
+.wanted {
+  border-radius: 1rem;
+  background: #fffdf3;
+  padding: 0.85rem;
+  box-shadow: 0 0.18rem 0.35rem #83532633;
+}
+.receipt9 > div:first-child {
+  border-block: 0.3rem dashed #f7d69d;
+}
+.receipt9 > div:last-child {
+  background: #d5efdc;
+}
+.receipt9 h3 {
+  margin: 0.32rem;
+}
+.receipt9 .row {
+  padding: 0.31rem 0.25rem;
+  line-height: 1.24;
+}
+.receipt9 .row:nth-child(10) {
+  font-size: 1.2rem;
+}
+.wanted {
+  margin: 1rem 0;
+  background: #ffe8a4;
+}
+.days9 {
+  grid-template-columns: repeat(7, 1fr);
+  margin: 1.4rem 0;
+  gap: 0.4rem;
+}
+.days9 svg,
+.album svg {
+  display: block;
+  margin: auto;
+  width: 4rem;
+  height: 3.6rem;
+  color: #d98f54;
+}
+.days9 .today {
+  background: #ffe2a4;
+  outline: 0.17rem solid #ec9c45;
+}
+.days9 .claimed {
+  background: #c4f0da;
+  color: #15684c;
+}
+.album {
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  margin: 1rem 0;
+}
+.album progress {
+  width: 90%;
+  accent-color: #45b993;
+}
+.tabs9 {
+  margin-bottom: 0.65rem;
+}
+.hud button,
+.tabs9 button,
+.receipt9 button,
+article:has(.prefs) > button,
+.guide button {
+  display: inline-flex;
+  width: auto;
+  vertical-align: middle;
+}
+.hud #missionsTop {
+  margin-left: 2.85rem;
+}
+.hud .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.27rem;
+}
+.hud .round {
+  padding: 0.3rem;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+article:has(.prefs) {
+  padding: 0.8rem;
+}
+article:has(.prefs) h4 {
+  margin: 0.25rem;
+}
+article:has(.prefs) #resume {
+  float: right;
+}
+.prefs {
+  clear: both;
+}
+.prefs .row button {
+  font-size: 0.96rem;
+  padding: 0.3rem 0.62rem;
+}
+.prefs .row {
+  min-height: 2.38rem;
+}
+.prefs input {
+  max-width: 6rem;
+}
+.guide button {
+  font-size: 0.91rem;
+  padding: 0.33rem 0.55rem;
+}
+@media (max-aspect-ratio: 16/10) {
+  .hud button,
+  .hud .chip {
+    font-size: 0.78rem;
+    padding: 0.24rem 0.38rem;
+  }
+  .hud progress {
+    width: 2rem;
+  }
+  .hud .center9 {
+    left: 56%;
+  }
+}
+article:has(.tabs9) {
+  width: min(95vw, 64rem);
+}
+.tabs9 {
+  display: flex;
+  align-items: center;
+  gap: 0.24rem;
+  position: sticky;
+  top: -1rem;
+  background: #fff7e5;
+  z-index: 1;
+  overflow-x: auto;
+  padding: 0.28rem 0.1rem 0.62rem;
+}
+.tabs9 button,
+article button[id^="tier"] {
+  display: inline-flex;
+  margin: 0.12rem;
+  width: auto;
+  padding: 0.42rem 0.6rem;
+  font-size: 0.92rem;
+}
+.tabs9 #resume {
+  position: sticky;
+  right: 0;
+}
+.neighborhood {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+}
+.neighborhood > div {
+  padding: 0.8rem;
+  border-radius: 0.85rem;
+  background: #d6eedf;
+}
+.neighborhood > div + div {
+  background: #ffebb6;
+}
+.neighborhood h4 {
+  margin: 0.26rem 0;
+}
+.dock,
+.tray {
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+}
+.tray,
+.tray button {
+  touch-action: pan-x;
+}
+body:has(.receipt9) output {
+  display: none;
+}
+.closingJobs {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.32rem 0.8rem;
+  max-width: 88vw;
+  overflow: auto;
+}

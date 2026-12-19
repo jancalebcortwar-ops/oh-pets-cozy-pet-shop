@@ -88,6 +88,35 @@ export function janitorial(room: N) {
     mop.setEnabled(!!d);
     if (d) mop.position.set(d.x * X - 0.6, 0, d.z * Z - 0.5);
   }
+  let prev: { x: number; z: number } | undefined;
+  function sweep(g: Game, x: number, y: number, seed = false) {
+    const p = scene.pick(x, y, (m) => m.parent?.name === "floor")?.pickedPoint;
+    const a = prev ?? p;
+    prev = p ?? undefined;
+    if (!a || !p || seed) return false;
+    const dx = p.x - a.x,
+      dz = p.z - a.z;
+    let hit = false;
+    for (const d of [...g.dirt]) {
+      let mask = 0;
+      patches.get(d)?.forEach((n, i) => {
+        const x = n.position.x - a.x,
+          z = n.position.z - a.z;
+        const u = Math.max(
+          0,
+          Math.min(1, (x * dx + z * dz) / (dx * dx + dz * dz || 1)),
+        );
+        if (Math.hypot(x - dx * u, z - dz * u) < 0.44) mask |= 1 << i;
+      });
+      if (mask & d.bits) {
+        hit = true;
+        begin(d);
+        wipe(g, d, mask);
+      }
+    }
+    if (active) mop.position.set(p.x, 0, p.z);
+    return hit;
+  }
   function scrub(g: Game, x: number, y: number, t: number) {
     if (!active) return false;
     const p = scene.pick(x, y, (m) => m.parent?.name === "floor")?.pickedPoint;
@@ -108,6 +137,7 @@ export function janitorial(room: N) {
     begin,
     sync,
     scrub,
+    sweep,
     get active() {
       return active;
     },

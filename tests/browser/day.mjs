@@ -99,7 +99,7 @@ try {
   await hold(250, 6);
   assert.equal((await state()).boxes.length, 0);
   assert.equal((await state()).cash, 131000);
-  await click("back");
+  await p.touchscreen.tap(65, 195);
   assert.deepEqual((await state()).camera, camera);
   await click("toggle");
   await click("till");

@@ -126,7 +126,8 @@ export function deliveryStep(
     if (before > 5 && d.remaining <= 5 && d.remaining > 0)
       notice("Delivery in 5 seconds");
     if (before > 0 && !d.remaining) {
-      g.arrival=true;notice("At the door!");
+      g.arrival = true;
+      notice("At the door!");
       changed = true;
     }
   }
@@ -258,6 +259,7 @@ export function valid(fs: Fixture[], wing = 0) {
 }
 function ledger() {
   return {
+    movements: [] as import("./cashbook.ts").Movement[],
     borrowed: 0,
     repaid: 0,
     opening: 1500000,
@@ -343,7 +345,9 @@ export function legacyShop(name: string) {
     cash: 1500000,
     xp: 0,
     rating: 4,
-    minutes: 480, dirtIn:180, arrival:false,
+    minutes: 480,
+    dirtIn: 180,
+    arrival: false,
     phase: "Morning" as "Morning" | "Open" | "Closing" | "Report",
     camera: { x: 0, y: 0, z: 1 },
     design: designs(),
@@ -417,11 +421,14 @@ export function upgrade7(old: Game | null): Game | null {
 }
 export function clockStep(g: Game, dt: number) {
   if (g.phase !== "Open") return false;
-  const minutes = Math.min(1260-g.minutes,Math.max(0,dt)*2);
+  const previous = g.minutes;
+  g.minutes = Math.min(1260, previous + Math.max(0, dt) * 2);
+  if (1260 - g.minutes < 1e-7) g.minutes = 1260;
+  // Difference cumulative readings, so frame rate cannot change the power bill.
+  const usage = Math.round(g.minutes * 1000) - Math.round(previous * 1000);
   g.log.lightTime +=
-    Math.round(minutes * 1000) * (Number(g.lamps[0]) * 2 + Number(g.lamps[1]));
-  g.minutes = Math.min(1260, g.minutes + minutes);
-  if (g.minutes === 1260 && g.phase === "Open") {
+    Math.max(0, usage) * (Number(g.lamps[0]) * 2 + Number(g.lamps[1]));
+  if (g.minutes === 1260) {
     g.phase = "Closing";
     return true;
   }
@@ -471,7 +478,9 @@ export function level(g: Game) {
 export function upgrade8(old: Game | null) {
   if (!old || !Array.isArray(old.fixtures)) return null;
   old = structuredClone(old);
-  old.design ??= designs(); old.dirtIn??=180;old.arrival??=false;
+  old.design ??= designs();
+  old.dirtIn ??= 180;
+  old.arrival ??= false;
   for (const row of [old.design.active, old.design.previous]) {
     if (!Array.isArray(row)) return null;
     for (const [k, choices] of options.entries()) {
@@ -697,7 +706,8 @@ export function tomorrow(g: Game) {
   g.reviews = [];
   g.trips = [];
   g.recent = [];
-  g.minutes = 480;g.dirtIn=120+Math.random()*120;
+  g.minutes = 480;
+  g.dirtIn = 120 + Math.random() * 120;
   g.clean = !g.dirt.length;
 }
 

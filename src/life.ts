@@ -217,7 +217,7 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
       g.phase === "Open" &&
       (delay -= dt) <= 0 &&
       people.filter((a) => a.phase !== "off" && a.phase !== "out").length <
-        (thirdSlot(g) ? 3 : shopperLimit)
+        (thirdSlot(g) ? 3 : shopperLimit * counters(g).length)
     ) {
       const a = people[g.visits % people.length];
       if (a.phase === "off") {
@@ -235,11 +235,12 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         changed();
         // Walk through the doorway before turning down an aisle.
         a.phase = "enter";
-        delay = (happy(g) ? 3.6 : 4) / (1 + appeal(g) / 100);
+        delay = (happy(g) ? 7.2 : 8) / (1 + appeal(g) / 100);
         say(
           g.friends[a.id]
             ? names[a.id] + " · Back for more!"
-            : names[a.id] + " · Good morning!",
+            : names[a.id] +
+                (g.minutes < 720 ? " · Good morning!" : " · Hello!"),
         );
       }
     }
@@ -274,8 +275,16 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
         const v = a.visit!;
         const items = inspect(g, v, a.shelf!);
         a.q = g.queue.find((q) => q.who === a.id) ?? null;
-        if (items.length) talk(a, reactions[band(g, items[0])], t);
-        else if (
+        if (items.length) {
+          talk(a, reactions[band(g, items[0])], t);
+          for (const sku of new Set(items))
+            if (
+              !g.fixtures.some(
+                (f) => sells(f) && f.bins.some((b) => b.sku === sku && b.n),
+              )
+            )
+              say(goods[sku].name + " sold out");
+        } else if (
           v.list.some((w) =>
             a.shelf!.bins.some(
               (b) => b.n && b.sku === w.sku && g.prices[b.sku] > w.limit,
@@ -386,14 +395,17 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
     tick,
     depart,
     reset,
-    waiting: (g:Game,lane: number) =>
+    waiting: (g: Game, lane: number) =>
       people
         .filter(
           (a) =>
-            a.phase === "line" && a.q?.lane === lane && a.slot>=0 && g.queue.includes(a.q),
+            a.phase === "line" &&
+            a.q?.lane === lane &&
+            a.slot >= 0 &&
+            g.queue.includes(a.q),
         )
         .sort((a, b) => a.slot - b.slot)
-        .map(a=>({id:a.id,slot:laneQueue(g,lane).indexOf(a.q!)})),
+        .map((a) => ({ id: a.id, slot: laneQueue(g, lane).indexOf(a.q!) })),
     blocks: (p: Point, f?: Fixture) =>
       people.some(
         (a) =>

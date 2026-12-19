@@ -40,9 +40,12 @@ try {
   }, g);
   await p.goto("http://localhost:4196/oh-pets-cozy-pet-shop/");
   await click("continue");
+  await click("daily");
   await click("claim");
-  assert.equal((await read()).cash, 1510000);
+  await click("resume");
+  assert.equal((await read()).cash, g.cash + 5000);
   await click("back");
+  await click("fold");
   await click("lights");
   assert.deepEqual((await read()).lamps, [false, true]);
   await click("edit");
@@ -116,6 +119,7 @@ try {
     { timeout: 60000 },
   );
   await second.screenshot({ path: "test-results/night.jpg" });
+  await second.tap("#fold");
   await second.evaluate(() => document.getElementById("lights").click());
   await second.waitForTimeout(500);
   await second.screenshot({ path: "test-results/cashier.jpg" });

@@ -42,7 +42,7 @@ try {
   assert.equal((await state()).cash, 160000);
   await p.touchscreen.tap(480, 196);
   await p.waitForSelector("#storeItem");
-  await p.screenshot({ path: "docs/v08/upgrade.jpg", quality: 90 });
+  await p.screenshot({ path: "test-results/alpha/upgrade.jpg", quality: 90 });
   await tap("storeItem");
   assert.equal((await state()).stored.length, 1);
   await tap("undoMove");

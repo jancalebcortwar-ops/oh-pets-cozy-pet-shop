@@ -1,4 +1,5 @@
-import {dirtStep} from "./daily";import { rowCapacity, capacity, improve, tiers } from "./game";
+import { dirtStep } from "./daily";
+import { rowCapacity, capacity, improve, tiers } from "./game";
 import { adjust, band, valuations } from "./pricing";
 import { stations, rotateStation } from "./game";
 import { finishingTasks } from "./office";
@@ -47,8 +48,9 @@ import { packing } from "./packing";
 import { upgrade, collect, seal, list, packItem, courierStep } from "./orders";
 import { depot } from "./depot";
 import { deliveryStep, relocate, groundLimit } from "./game";
-import { feedback } from "./feedback";
-import { review } from "./demand";
+import { feedback, reviews, requests } from "./feedback";
+import { cashTracker, movementName } from "./cashbook";
+import { review, demand } from "./demand";
 import "@fontsource/fredoka/latin-600.css";
 import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
@@ -103,7 +105,8 @@ const read = (k: string) => {
 };
 const legacy = read("ohpets.v1");
 let saved: Game | null = upgrade8(
-    read(key) ?? read("ohpets.v8")??
+    read(key) ??
+      read("ohpets.v8") ??
       read("ohpets.v7") ??
       read("ohpets.v5") ??
       migrateTeam(
@@ -178,23 +181,61 @@ function burst() {
     ).onfinish = () => coin.remove();
   }
 }
+let recordCash = cashTracker(g);
+let jobsLeft = 18,
+  folded = true,
+  tab9 = 2,
+  filter9 = 0,
+  prior = g.cash,
+  cashTimer = 0;
+const delta = document.createElement("output");
+delta.id = "delta";
+delta.hidden = true;
+document.body.append(delta);
 function save() {
   if (mode === "menu") return;
+  recordCash();
+  const count = g.savedRewards.length;
   bank(g, settings.dirt === "On");
-  if (modal === "prices" || modal === "decor" || mode === "edit") {
+  if (g.savedRewards.length > count) {
+    say("Mission complete! Claim your reward.");
+    if (settings.alerts === "On") sound(780, 0.16);
+  }
+  if (prior !== g.cash && settings.notifications === "On") {
+    delta.textContent =
+      (g.cash > prior ? "+" : "−") + money(Math.abs(g.cash - prior));
+    delta.style.background = g.cash > prior ? "#198261" : "#be4943";
+    delta.hidden = false;
+    clearTimeout(cashTimer);
+    cashTimer = window.setTimeout(() => (delta.hidden = true), 1800);
+  }
+  prior = g.cash;
+  updateText(document.querySelector("#served"), String(g.log.served));
+
+  if (
+    modal === "prices" ||
+    modal === "decor" ||
+    mode === "edit" ||
+    mode === "shop"
+  ) {
     ui.querySelectorAll(".live-balance,.chip.cash").forEach((el) =>
       updateText(el, money(g.cash)),
     );
   }
+  if (level(g) > lastLevel && settings.alerts === "On") sound(990, 0.4);
   if (level(g) > lastLevel) {
     say(
       lastLevel < 5 && level(g) >= 5
         ? "Hire your first employee · Staff unlocked"
         : lastLevel < 10 && level(g) >= 10
           ? "Phone orders unlocked · Packing bench available"
-          : "Level " + level(g) + " · New rewards!",
+          : "Level " +
+            level(g) +
+            (collections.some((c) => c.level === level(g))
+              ? " · New license available!"
+              : " · New rewards!"),
     );
-    sound(990, 0.4);
+
     burst();
     lastLevel = level(g);
   }
@@ -271,6 +312,10 @@ const guests = life(
     if (mode === "shop" && !modal) draw();
   },
   (s) => {
+    if (s.endsWith("sold out")) {
+      if (mode === "shop" && !modal) say(s);
+      return;
+    }
     sound(670);
     setTimeout(() => sound(905, 0.18, false, 0.6), 104);
     if (mode === "shop" && !modal) say(s);
@@ -323,13 +368,11 @@ function stop() {
 let selected = 0;
 const camera = () => (mode === "basement" ? g.lowerCamera : g.camera);
 function eta() {
-  const d = g.pending[0];
-  return d
-    ? (g.pending.length > 1 ? g.pending.length + " orders · " : "") +
-        (d.remaining
-          ? "Delivery · " + Math.ceil(d.remaining) + "s"
-          : "Delivery " + d.done + "/" + d.skus.length)
-    : "";
+  const n = sum(g.pending.map((d) => d.skus.length - d.done));
+  return (
+    (g.arrival ? "At the door!  " : "") +
+    (n ? n + " boxes · " + Math.ceil(g.pending[0].remaining) + "s" : "")
+  );
 }
 function refresh() {
   room.resize(g.wing);
@@ -341,6 +384,10 @@ function refresh() {
   dirty = false;
 }
 function switchTo(next: string) {
+  if (mode === "till") {
+    till.leaveView();
+    front = undefined;
+  }
   sample = -1;
   if (next === "menu") toast.hidden = true;
   if (next !== "mop") cleaner.begin();
@@ -388,7 +435,7 @@ function switchTo(next: string) {
   }
   if (mode === "stock") {
     focus(true);
-    say("Hold a row to transfer one at a time");
+    toast.hidden = true;
   }
   if (
     prevMode !== mode &&
@@ -412,6 +459,11 @@ function start(game: Game) {
     );
   }
   g = game;
+  recordCash = cashTracker(g);
+  prior = g.cash;
+  jobsLeft = 18;
+  tab9 = 2;
+  folded = true;
   finish(g.design.active, g.wing);
   dog.reset(g);
   cleaner.begin();
@@ -430,7 +482,15 @@ function focus(open = false) {
   const f = g.fixtures[shelfId];
   if (!f) return;
   carton = clamp(carton, 0, Math.max(0, g.boxes.length - 1));
-  view.focus(g, shelfId, bin, carton, open);
+  view.focus(
+    g,
+    shelfId,
+    bin,
+    !collectRow && g.boxes[carton] && fits(f, g.boxes[carton].sku)
+      ? carton
+      : -1,
+    open,
+  );
   if (open) {
     sound(225, 0.12);
     rustle(920, 0.38, 0.33);
@@ -447,7 +507,9 @@ function stockAt(i: number, fromBox: boolean) {
     : i;
   if (shelfId < 0) shelfId = g.fixtures.indexOf(shelves()[0]);
   bin = 0;
-  reverse = !a;
+  if (!fromBox || !a || !fits(g.fixtures[shelfId], a.sku))
+    carton = g.boxes.findIndex((b) => fits(g.fixtures[shelfId], b.sku));
+  reverse = false;
   switchTo("stock");
 }
 function preview() {
@@ -516,14 +578,37 @@ function which(x: number, y: number) {
       !m.name.includes("flying"),
   );
   let a = hit?.pickedMesh as import("@babylonjs/core/node").Node | null;
+  if (mode === "stock") {
+    for (let part = a; part; part = part.parent)
+      if (part.name === "leftRack" || part.name === "rightRack")
+        return part.name;
+  }
   const pattern =
     mode === "stock"
-      ? /^row\d+$/
+      ? /^(row|tag|rack|held)\d+$/
       : /^(spot|pup|f|b|item|parcel|switch|cash)\d+$/;
   while (a && !pattern.test(a.name)) a = a.parent;
   return a?.name || "";
 }
+let sweeping = false,
+  pressed = "",
+  acted = false,
+  priced = 0,
+  priceDraft: Game;
 function drag(x: number, y: number) {
+  if (mode === "shop" && (sweeping || g.dirt.length)) {
+    const count = g.dirt.length;
+    if (cleaner.sweep(g, x, y)) {
+      sweeping = true;
+      rustle(1300, 0.12);
+      if (count > g.dirt.length) {
+        sound(915);
+        burst();
+        say("Sparkling clean · +2 XP");
+      }
+    }
+    return sweeping;
+  }
   if (mode === "mop") {
     if (cleaner.scrub(g, x, y, t)) {
       sound(915);
@@ -562,7 +647,13 @@ let collecting = false,
   station = 0,
   collectRow = false;
 function tap(x: number, y: number) {
-  if (modal || mode === "mop" || mode === "petting" || drag(x, y)) return;
+  if (
+    modal ||
+    mode === "mop" ||
+    mode === "petting" ||
+    (mode === "edit" && drag(x, y))
+  )
+    return;
   const id = which(x, y),
     i = Number(id.replace(/\D/g, ""));
   if (mode === "till" && front?.drawer && id.startsWith("cash")) {
@@ -636,8 +727,7 @@ function tap(x: number, y: number) {
       return;
     }
     if (f.bins.length) {
-      switchTo("edit");
-      select(f, i);
+      stockAt(i, false);
     } else if (kind(f) === "Till") {
       lane = counters(g).indexOf(f);
       switchTo("till");
@@ -651,14 +741,21 @@ controls(
   tap,
   drag,
   stop,
-  () => mode === "mop" || mode === "petting",
+  () => sweeping || mode === "mop" || mode === "petting",
   () => (mode === "basement" ? 4.8 : 4.8 + g.wing * X),
   (x, y) => {
+    if (mode === "shop" && !modal && g.dirt.length)
+      cleaner.sweep(g, x, y, true);
+    pressed = "";
+    acted = false;
     if (mode !== "stock" || modal) return;
     const id = which(x, y);
+
+    pressed = id;
     if (id.startsWith("row")) {
       bin = +id.slice(3);
       if (collectRow) {
+        acted = true;
         if (!collect(g, g.fixtures[shelfId], bin))
           return say("Choose a requested product");
         save();
@@ -669,11 +766,50 @@ controls(
         draw();
         return;
       }
-      hold = true;
-      holdTime = 0.19;
-      focus();
-      draw();
+      hold = reverse || !!g.boxes[carton];
+      holdTime = performance.now() + 260;
     }
+  },
+  () => 0.5 + settings.sensitivity / 100,
+  (dx, dy, moved, cancel) => {
+    if (sweeping) {
+      sweeping = false;
+      cleaner.begin();
+      save();
+      draw();
+      return true;
+    }
+    if (mode !== "stock" || modal) return false;
+    if (cancel || acted) return true;
+    if (!moved && pressed.endsWith("Rack") && !collectRow) {
+      moved = true;
+      dx = pressed === "leftRack" ? 80 : -80;
+    }
+    if (moved) {
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) && !collectRow) {
+        const fs = shelves().sort((a, b) => a.z - b.z || a.x - b.x);
+        const f = fs[fs.indexOf(g.fixtures[shelfId]) + (dx < 0 ? 1 : -1)];
+        if (f) stockAt(g.fixtures.indexOf(f), false);
+      } else if (Math.abs(dy) > 32) {
+        bin = clamp(
+          bin + Math.sign(dy),
+          0,
+          g.fixtures[shelfId].bins.length - 1,
+        );
+        focus();
+        draw();
+      }
+    } else if (pressed.startsWith("tag") && !collectRow) {
+      const b = g.fixtures[shelfId].bins[+pressed.slice(3)];
+      if (b?.n) {
+        priced = b.sku;
+        priceDraft = { ...g, prices: g.prices.slice(), auto: g.auto.slice() };
+        modal = "tag";
+        draw();
+      } else say("Tap products or hold the shelf to stock");
+    } else if (pressed.startsWith("row") && !collectRow) moveItem();
+    else if (!pressed) switchTo("shop");
+    return true;
   },
 );
 let flying: N | undefined,
@@ -687,7 +823,11 @@ function moveItem() {
     say(reverse ? "This row is empty" : "Check box, shelf type and space");
     return;
   }
-  if (!reverse && !a.n) stop();
+  if (
+    (!reverse && (!a.n || f.bins[bin].n >= rowCapacity(f, bin))) ||
+    (reverse && !f.bins[bin].n)
+  )
+    stop();
   if (reverse)
     carton = Math.max(
       0,
@@ -695,7 +835,8 @@ function moveItem() {
     );
   focus();
   sound(390 + f.bins[bin].n * 70);
-  flying = node(view.stock);
+  flying?.dispose();
+  flying = node(view.stock, 0, 0, 0, "held0");
   bag(flying, 0, 0, 0, sku);
   age = 0;
   save();
@@ -818,7 +959,12 @@ function updateCart() {
 let drawerTicket: Ticket | undefined;
 function draw() {
   document.body.classList.toggle("reduced", settings.reducedEffects === "On");
-  if (modal === "prices" && ui.querySelector(".quote")) return;
+  if (
+    modal === "prices" &&
+    ui.querySelector(".quote") &&
+    !ui.querySelector("#confirmPrice")
+  )
+    return;
   if (modal === "order" && ui.querySelector("#checkout")) {
     updateCart();
     return;
@@ -849,13 +995,12 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.8", "light") +
+      B("settings", "Settings · v0.9", "light") +
       "</div>";
   else if (mode === "mop" || mode === "petting")
     s =
       "<header>" +
       B("back", "Done", "light") +
-      (!draft ? B("decor", "Decor") : "") +
       '<div class="chip" id="coverage">' +
       (mode === "mop"
         ? coverage()
@@ -873,14 +1018,7 @@ function draw() {
           money(g.cash) +
           B("back", "Start Day") +
           B("settings", "Settings", "light") +
-          '<div class="bonus">Welcome rewards · Seven visits<br>' +
-          rewards
-            .map((r, j) => (j < g.logins.length ? "✓" : "₱" + r))
-            .join(" · ") +
-          (g.logins.length < 7 && !g.logins.includes(new Date().toDateString())
-            ? B("claim", "Claim ₱" + rewards[g.logins.length])
-            : "") +
-          "</div>",
+          B("daily", "Daily rewards" + badge(+canClaim()), "light"),
       ) +
       "</div>";
   else if (mode === "packing" && g.phone) {
@@ -921,30 +1059,34 @@ function draw() {
       '</header><footer><div class="hint">Tap a row to collect one item</div></footer>';
   else if (mode === "stock") {
     const f = g.fixtures[shelfId],
-      a = g.boxes[carton],
       b = f.bins[bin];
+    const tray = g.boxes
+      .map((a, i) =>
+        fits(f, a.sku)
+          ? B(
+              "tray" + i,
+              thumb(a.sku, true) + goods[a.sku].name + " × " + a.n,
+              i === carton && !reverse ? "" : "light",
+            )
+          : "",
+      )
+      .join("");
     s =
       "<header>" +
-      B("boxPrev", "‹", "light", !a) +
-      '<div class="chip">' +
-      (a ? goods[a.sku].name + " · " + a.n + " left" : "No boxes") +
-      "</div>" +
-      B("boxNext", "›", "light", !a) +
-      B("reverse", reverse ? "Taking back" : "Stocking") +
-      B("back", "Done", "light") +
-      (!draft ? B("decor", "Decor") : "") +
-      "</header><footer>" +
-      B("prev", "‹ Shelf") +
-      B("up", "↑") +
-      '<div class="hint">Hold row ' +
+      B(
+        "reverse",
+        reverse ? "Taking back ✓" : "Take Back",
+        reverse ? "coral" : "light",
+      ) +
+      '<span class="chip">Row ' +
       (bin + 1) +
       " · " +
       b.n +
       "/" +
       rowCapacity(f, bin) +
-      "</div>" +
-      B("down", "↓") +
-      B("nextShelf", "Shelf ›") +
+      ' · Swipe shelves · Tap outside to leave</span></header><footer class="tray">' +
+      (tray ||
+        '<span class="chip">No matching boxes · Take Back to unpack a row</span>') +
       "</footer>";
   } else if (mode === "edit") {
     s =
@@ -1045,52 +1187,34 @@ function draw() {
           .join("") +
         "</div>";
   } else {
-    const h = hint();
+    const m = missions(g, settings.dirt === "On")
+      .slice(0, 4)
+      .find((a) => a.value < a.target);
+    const record = Math.max(
+      g.log.served,
+      ...g.history.map((d) => d.log.served),
+    );
+    const jobs = g.phase === "Closing" && settings.jobs === "On";
     s =
-      "<header>" +
+      '<header class="hud"><div>' +
+      B("settings", "Ⅱ", "round") +
+      B("levelInfo", xpMeter(), "light") +
+      B("stars", "★ " + g.rating.toFixed(1), "light") +
+      "<br>" +
       B(
-        "settings",
-        '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>',
-        "round light",
-      ) +
-      '<div class="chip">Day ' +
-      g.day +
-      ' · <span id="clock">' +
-      clock() +
-      '</span></div><div class="chip">Lv ' +
-      level(g) +
-      " · " +
-      (g.xp - threshold(level(g))) +
-      "/" +
-      required(level(g)) +
-      '<progress style="width:3rem" value="' +
-      (g.xp - threshold(level(g))) +
-      '" max="' +
-      required(level(g)) +
-      '"></progress>' +
-      ' XP</div><div class="chip">★ ' +
-      g.rating.toFixed(1) +
-      '</div><div class="chip cash">' +
-      money(g.cash) +
-      "</div>" +
-      B(
-        "center",
-        '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>',
-        "round light",
-      ) +
-      "</header><footer>" +
-      B("till", "Till") +
-      B("order", "Wholesaler", "light") +
-      '<span class="space"></span>' +
-      B(
-        "staff",
-        level(g) < 5 ? "Staff · Lv 5" : "Staff",
+        "missionsTop",
+        m ? m.title + " · " + m.value + "/" + m.target : "Missions ✓",
         "light",
-        level(g) < 5 && !g.staff.length,
       ) +
-      B("book", "Notebook", "light") +
-      B("edit", "Edit") +
-      '</footer><div class="actions">' +
+      '</div><div class="center9"><span class="chip">Day ' +
+      g.day +
+      ' · <b id="clock">' +
+      clock() +
+      '</b>  /  <span id="served">' +
+      g.log.served +
+      "</span> served · Best " +
+      record +
+      "</span>" +
       B(
         "toggle",
         g.phase === "Morning"
@@ -1101,9 +1225,48 @@ function draw() {
         g.phase === "Morning" ? "" : "coral",
         g.phase === "Closing",
       ) +
+      '</div><div><span class="chip cash">' +
+      money(g.cash) +
+      "</span>" +
+      B("center", "◎", "light round") +
+      "</div></header>" +
+      '<footer class="dock">' +
+      B("till", "Till", "coral") +
+      B("order", "Wholesaler", "light") +
+      '<span class="space"></span>' +
+      B("staff", "Staff", "light") +
+      B("book", "Notebook", "light") +
+      B("edit", "Edit") +
+      "</footer>" +
+      '<div class="actions">' +
       (g.boxes.length ? B("boxes", "Boxes · " + g.boxes.length, "light") : "") +
       "</div>" +
-      (h ? '<div class="guide">' + h + "</div>" : "");
+      (jobs
+        ? '<div class="guide closingJobs">Closing jobs · ' +
+          B(
+            "lightsJob",
+            g.lamps[0] ? "Lights off" : "Lights ✓",
+            "light",
+            !g.lamps[0],
+          ) +
+          (g.dog
+            ? B("petJob", g.dog.food >= 85 ? "Fed ✓" : "Pet care", "light")
+            : "") +
+          (shelves().some((f) => f.bins.every((b) => !b.n))
+            ? B(
+                "checkShelves",
+                g.log.claims.includes("shelves reviewed")
+                  ? "Shelves ✓"
+                  : "Check shelves",
+                "light",
+              )
+            : "") +
+          (g.dirt.length ? " Mop × " + g.dirt.length : " Floor ✓") +
+          (guests.empty() ? B("finishJobs", "Receipt") : "") +
+          "</div>"
+        : hint()
+          ? '<div class="guide">' + hint() + "</div>"
+          : "");
   }
   if (g.phase === "Report" && mode === "shop") s = modal ? "" : report();
   if (["shop", "basement"].includes(mode) && g.phase !== "Report")
@@ -1137,17 +1300,27 @@ function draw() {
     s +=
       '<div class="tools">' +
       (mode === "shop"
-        ? B("pet", paw + (g.dog ? "Care" : "Adopt"), "light") +
-          B("mail", "Mail" + (unread() ? " •" : " "), "light") +
-          B("missions", "Missions", "light") +
-          B("prices", "Prices", "light")
+        ? B(
+            "fold",
+            (folded ? "☰" : "‹ Hide") +
+              badge(folded ? unread() + g.savedRewards.length : 0),
+            "light",
+          )
         : "") +
-      B("plan", "Plan", "light") +
-      B(
-        "lights",
-        "Light " + (g.lamps[+(mode === "basement")] ? "on" : "off"),
-        "light",
-      ) +
+      (mode === "shop" && folded
+        ? ""
+        : (mode === "shop"
+            ? B("missions", "Missions" + badge(g.savedRewards.length)) +
+              B("mail", "Mail" + badge(unread()), "light") +
+              B("pet", paw + (g.dog ? "Care" : "Adopt"), "light") +
+              B("daily", "Rewards", "light")
+            : "") +
+          B("plan", "Plan", "light") +
+          B(
+            "lights",
+            "Light " + (g.lamps[+(mode === "basement")] ? "on" : "off"),
+            "light",
+          )) +
       "</div>";
   if (modal === "dress") s = "";
   if (sample >= 0) {
@@ -1190,13 +1363,16 @@ function draw() {
       ">" +
       closingText() +
       "</div>";
+  const offset = ui.querySelector(".tray")?.scrollLeft;
   ui.innerHTML = s;
+  const tray = ui.querySelector(".tray");
+  if (tray && offset) tray.scrollLeft = offset;
 }
 function closingText() {
   return "Closing · " + guests.count() + " remaining";
 }
 function clock() {
-  const n=Math.floor(g.minutes/10)*10;
+  const n = Math.floor((g.minutes + 1e-7) / 10) * 10;
   return (Math.floor(n / 60) % 24) + ":" + String(n % 60).padStart(2, "0");
 }
 function thumb(i: number, product: boolean) {
@@ -1319,59 +1495,291 @@ function receipt(l: Game["log"], cash: number) {
           ["Paid expenses", a.expenses - l.cost - l.care],
         ])) +
     lines([["Closing cash", cash]]) +
+    "<h4>Cash transactions</h4>" +
+    (l.movements
+      ?.map(([minute, key, amount]) =>
+        row(
+          Math.floor(minute / 60) +
+            ":" +
+            String(minute % 60).padStart(2, "0") +
+            " · " +
+            movementName(key),
+          (amount < 0 ? "−" : "+") + money(Math.abs(amount)),
+        ),
+      )
+      .join("") || "No itemized transactions recorded.") +
     "</div>"
   );
 }
 function report() {
   const l = g.log,
-    best = Math.max(...l.sold),
-    incoming = sum(g.pending.map((d) => d.skus.length - d.done));
+    a = totals(l),
+    missing = demand(g.reviews)
+      .filter((r) => r.miss)
+      .sort((a, b) => b.miss - a.miss)
+      .slice(0, 3);
+  const line = (name: string, n: number) =>
+    row(
+      name,
+      '<span style="color:' +
+        (n < 0 ? "#ba423d" : n > 0 ? "#14765b" : "inherit") +
+        '">' +
+        (n < 0 ? "−" : "") +
+        money(Math.abs(n)) +
+        "</span>",
+    );
   return panel(
-    "<h3>" +
+    '<div class="receipt9"><div><h3>' +
       esc(g.name) +
       " · Day " +
       g.day +
-      ' · Closed</h3><div class="sheets">' +
-      receipt(l, g.cash) +
-      '<div class="slip"><h4>Shop life</h4>' +
+      "</h3>" +
       row(
-        "Visitors",
-        String(
-          g.reviews.length +
-            Math.max(0, l.served - g.reviews.filter((a) => a.bought).length),
-        ),
+        "Items · Served · Rating",
+        sum(l.sold) + " · " + l.served + " · ★ " + g.rating.toFixed(1),
       ) +
-      row("Served", String(l.served)) +
-      row("Left empty", String(g.reviews.filter((a) => !a.bought).length)) +
-      row("Items sold", String(sum(l.sold))) +
-      row("Top pick", best ? goods[l.sold.indexOf(best)].name : "—") +
-      row("Rating", g.rating.toFixed(2)) +
-      "<h4>Tomorrow</h4>" +
-      row("Incoming boxes", String(incoming)) +
-      (g.debt ? row("Advance left", money(g.debt)) : "") +
-      row("Team wages", money(sum(g.staff.map((w) => w.salary)))) +
+      line("Sales & online", l.sales + l.orders) +
+      line("Other income", a.income - l.sales - l.orders) +
+      line("Cost of items sold", -l.cost) +
+      line("Electricity", -l.electricity) +
+      line("Wages", -l.wages) +
+      line("Pet care", -l.care) +
+      line("Operations", -l.expenses) +
+      line("Operating profit", net(l)) +
+      "<small>Cash spent · separate from profit</small>" +
+      line("Restocking", -l.wholesale) +
+      line("Other spending", l.wholesale - a.spent) +
+      "</div><div><h3>Tomorrow</h3>" +
+      row(
+        "Incoming boxes",
+        String(sum(g.pending.map((d) => d.skus.length - d.done))),
+      ) +
       row(
         "Empty displays",
-        String(
-          g.fixtures.filter((f) => sells(f) && !f.bins.some((b) => b.n)).length,
-        ),
+        String(shelves().filter((f) => !f.bins.some((b) => b.n)).length),
       ) +
-      "<p>Level " +
-      level(g) +
-      " · +" +
-      l.xp +
-      " XP</p>" +
+      '<div class="wanted">Most requested & missing<br>' +
+      (missing.map((r) => goods[r.sku].name + " × " + r.miss).join("<br>") ||
+        "None today") +
+      "</div>" +
+      xpMeter() +
+      "<p>" +
+      B("openNotes", "Notebook", "light") +
       B("next", "End the Day", "coral") +
-      "</div></div>" +
-      feedback(
-        g,
-        { day: g.day, log: l, cash: g.cash, reviews: g.reviews },
-        money,
-      ),
+      "</p></div></div>",
     true,
   );
 }
-function quote(i: number) {
+function countdown() {
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  return new Date(Math.max(0, midnight.getTime() - Date.now()))
+    .toISOString()
+    .slice(11, 19);
+}
+setInterval(() => {
+  if (modal === "daily") {
+    if (canClaim() && document.querySelector("#countdown")) draw();
+    else updateText(document.querySelector("#countdown"), countdown());
+  }
+}, 1000);
+function notes() {
+  const back = B("resume", "Close", "light");
+  if (modal === "daily")
+    return panel(
+      back +
+        '<h3>Seven days at Oh! Pets</h3><div class="days9">' +
+        rewards
+          .map(
+            (r, i) =>
+              '<div class="' +
+              (i < g.logins.length
+                ? "claimed"
+                : i === g.logins.length && canClaim()
+                  ? "today"
+                  : "") +
+              '">Day ' +
+              (i + 1) +
+              "<br>" +
+              paw +
+              "<br>₱" +
+              r +
+              "<br>" +
+              (i < g.logins.length
+                ? "✓"
+                : i === g.logins.length && canClaim()
+                  ? "Ready"
+                  : "Locked") +
+              "</div>",
+          )
+          .join("") +
+        "</div>" +
+        (canClaim()
+          ? B("claim", "Claim ₱" + rewards[g.logins.length])
+          : g.logins.length < 7
+            ? 'Next reward in <b id="countdown">' + countdown() + "</b>"
+            : "All seven claimed"),
+      true,
+    );
+  if (modal === "levelInfo")
+    return panel(
+      back +
+        "<h3>Shop level · " +
+        xpMeter() +
+        " XP</h3>Staff at level 5 · Online orders at level 10<h4>Product licenses</h4>" +
+        collections
+          .map((a) =>
+            row(
+              a.name,
+              licensed(g, a.ids[0])
+                ? "Owned"
+                : (level(g) >= a.level ? "Available" : "Lv " + a.level) +
+                    " · " +
+                    money(a.fee),
+            ),
+          )
+          .join("") +
+        "<h4>Expansion</h4>" +
+        expansions
+          .map((a, i) =>
+            row("Lv " + a.level, i * 2 < g.wing ? "Owned" : money(a.price)),
+          )
+          .join(""),
+    );
+  const days = [
+    ...g.history.filter((s) => s.day !== g.day),
+    { day: g.day, log: g.log, cash: g.cash, reviews: g.reviews },
+  ];
+  const today = days.at(-1)!;
+  if (modal === "stars") {
+    const latest = days.flatMap((d) => d.reviews).slice(-10);
+    const favorable = latest.filter((v) => v.stars >= 4).length;
+    const satisfaction = latest.length
+      ? Math.round((sum(latest.map((a) => a.stars)) * 20) / latest.length) + "%"
+      : "Awaiting reviews";
+    return panel(
+      back +
+        "<h3>Neighborhood · ★ " +
+        g.rating.toFixed(2) +
+        ' <progress value="' +
+        g.rating +
+        '" max="5"></progress></h3>' +
+        '<div class="neighborhood"><div><h4>Recent feedback</h4>' +
+        row("Satisfaction", satisfaction) +
+        row("4–5 stars", String(favorable)) +
+        row("1–3 stars", String(latest.length - favorable)) +
+        "</div><div><h4>Service goals</h4>" +
+        row("Today", g.log.served + "/10") +
+        row(
+          "Last seven shop days",
+          sum(days.slice(-7).map((s) => s.log.served)) + "/70",
+        ) +
+        row("All customers served", String(g.lifetime.served + g.log.served)) +
+        "</div></div><p>Keep shelves filled, prices fair and floors clean. Short waits and accurate change help your rating.</p>" +
+        days
+          .slice()
+          .reverse()
+          .filter((d) => d.reviews.length)
+          .slice(0, 3)
+          .map((d) => reviews({ ...d, reviews: d.reviews.slice(-10) }))
+          .join(""),
+      true,
+    );
+  }
+  const tabs = [
+    "Product Album",
+    "Regular Customers",
+    "Diary",
+    "Customer Reviews",
+    "Product Demand",
+    "Financial History",
+  ];
+  let body = "";
+  if (tab9 === 0) {
+    const tiers = ["All", "Best sellers", "Bronze", "Silver", "Gold"];
+    const cards = goods.map((a, i) => ({
+      a,
+      i,
+      n: sum(days.map((d) => d.log.sold[i] || 0)),
+    }));
+    if (filter9 === 1) cards.sort((a, b) => b.n - a.n);
+    body =
+      tiers
+        .map((name, i) => B("tier" + i, name, i === filter9 ? "" : "light"))
+        .join("") +
+      '<div class="album">' +
+      cards
+        .map(({ a, i, n }) => {
+          const rank = n >= 100 ? 4 : n >= 50 ? 3 : n >= 10 ? 2 : 0;
+          if ((filter9 >= 2 && rank !== filter9) || (filter9 === 1 && !n))
+            return "";
+          return (
+            "<div>" +
+            thumb(i, true) +
+            a.name +
+            "<br>" +
+            n +
+            " sold · " +
+            (rank
+              ? tiers[rank]
+              : n || licensed(g, i)
+                ? "Discovered"
+                : "Undiscovered") +
+            '<br><progress max="' +
+            (n < 10 ? 10 : n < 50 ? 50 : 100) +
+            '" value="' +
+            n +
+            '"></progress></div>'
+          );
+        })
+        .join("") +
+      "</div>";
+  } else if (tab9 === 1)
+    body = names.map((n, i) => row(n, g.friends[i] + " purchases")).join("");
+  else if (tab9 === 2)
+    body =
+      g.phase === "Report"
+        ? days
+            .slice()
+            .reverse()
+            .map((d) =>
+              row(
+                "Day " + d.day,
+                d.log.served + " served · " + sum(d.log.sold) + " items",
+              ),
+            )
+            .join("")
+        : office(g, "book", B, money, esc);
+  else if (tab9 === 3) body = reviews(today);
+  else if (tab9 === 4) body = requests(g, today, money);
+  else
+    body =
+      B("history", "Archived reports", "light") +
+      days
+        .reverse()
+        .map(
+          (d) =>
+            "<details><summary>Day " +
+            d.day +
+            " · Net " +
+            money(net(d.log)) +
+            '</summary><div class="sheets">' +
+            receipt(d.log, d.cash) +
+            "</div></details>",
+        )
+        .join("");
+  return panel(
+    '<div class="tabs9">' +
+      tabs
+        .map((name, i) => B("page" + i, name, i === tab9 ? "" : "light"))
+        .join("") +
+      back +
+      "</div>" +
+      body,
+    true,
+  );
+}
+function quote(i: number, g: Game = priceDraft) {
   const a = goods[i],
     p = g.prices[i],
     m = g.market[i],
@@ -1505,6 +1913,18 @@ function decorMenu() {
   return panel(s, true);
 }
 function dialog() {
+  if (["book", "stars", "levelInfo", "daily"].includes(modal)) return notes();
+
+  if (modal === "tag")
+    return panel(
+      "<h3>Row price · Suggested " +
+        money(Math.round(g.market[priced] * 1.1)) +
+        "</h3>" +
+        quote(priced, priceDraft) +
+        B("confirmPrice", "Confirm price") +
+        B("resume", "Cancel", "light"),
+      true,
+    );
   if (modal === "decor") return decorMenu();
   if (modal === "prices")
     return panel(
@@ -1518,7 +1938,7 @@ function dialog() {
         goods
           .map((_, i) =>
             licensed(g, i)
-              ? '<div id="quote' + i + '">' + quote(i) + "</div>"
+              ? '<div id="quote' + i + '">' + quote(i, g) + "</div>"
               : "",
           )
           .join(""),
@@ -1608,7 +2028,7 @@ function dialog() {
       '<h3>Name your shop</h3><input id="name" maxlength="22" value="Pawberry Pets"><p>' +
         (saved
           ? "Replace the current save and start over?"
-          : "Starting capital · ₱1,000 · Regular till and dog food license included") +
+          : "Starting capital · ₱2,000 · Regular till and dog food license included") +
         "</p>" +
         B("start", saved ? "Replace save" : "Create shop") +
         back,
@@ -1616,7 +2036,7 @@ function dialog() {
   if (modal === "settings")
     return panel(
       back +
-        "<h3>Settings · v0.8</h3>" +
+        "<h3>Settings · v0.9</h3>" +
         settingsPanel() +
         B("importSave", "Import", "light") +
         (saved
@@ -1756,12 +2176,7 @@ function dialog() {
       true,
     );
   }
-  return panel(
-    (modal === "book" ? B("history", "Feedback history", "light") : "") +
-      office(g, modal, B, money, esc) +
-      back,
-    true,
-  );
+  return panel(office(g, modal, B, money, esc) + back, true);
 }
 function settle(q: Ticket, auto = false) {
   const r = pay(g, q, settings.difficulty === "Challenge", auto);
@@ -1847,6 +2262,79 @@ ui.onclick = (e) => {
   const i = Number(id.replace(/\D/g, "")),
     q = front,
     scroll = ui.querySelector("article")?.scrollTop ?? 0;
+  if (id === "order" || id === "boxes") g.arrival = false;
+  if (id === "fold") {
+    folded = !folded;
+    return draw();
+  }
+  if (id === "checkShelves") {
+    if (!g.log.claims.includes("shelves reviewed"))
+      g.log.claims.push("shelves reviewed");
+    jobsLeft = 18;
+    modal = "plan";
+    save();
+    return draw();
+  }
+  if (id === "finishJobs") {
+    jobsLeft = 0;
+    return;
+  }
+  if (id === "lightsJob") {
+    jobsLeft = 18;
+    return toggleLight();
+  }
+  if (
+    [
+      "missionsTop",
+      "petJob",
+      "daily",
+      "stars",
+      "levelInfo",
+      "openNotes",
+    ].includes(id)
+  ) {
+    modal =
+      id === "missionsTop"
+        ? "missions"
+        : id === "petJob"
+          ? "pet"
+          : id === "openNotes"
+            ? "book"
+            : id;
+    return draw();
+  }
+  if (/^page[0-5]$/.test(id)) {
+    tab9 = i;
+    return draw();
+  }
+  if (/^tier[0-4]$/.test(id)) {
+    filter9 = i;
+    return draw();
+  }
+  if (id.startsWith("tray")) {
+    carton = i;
+    reverse = false;
+    focus(true);
+    return draw();
+  }
+  if (modal === "tag" && /^(cut|raise|auto)/.test(id)) {
+    adjust(
+      priceDraft,
+      priced,
+      id.startsWith("auto") ? 0 : id.startsWith("raise") ? 1 : -1,
+      goods[priced].cost,
+    );
+    return draw();
+  }
+  if (id === "confirmPrice") {
+    g.prices[priced] = priceDraft.prices[priced];
+    g.auto[priced] = priceDraft.auto[priced];
+    modal = "";
+    dirty = true;
+    focus(true);
+    save();
+    return draw();
+  }
   if (id === "decor") {
     modal = "decor";
     return draw();
@@ -1913,7 +2401,7 @@ ui.onclick = (e) => {
   if (id === "resetGame") {
     if (
       !confirm(
-        "Start a new shop? Your previous V0.8 save will be backed up locally.",
+        "Start a new shop? Your previous save will be backed up locally.",
       )
     )
       return;
@@ -1931,7 +2419,7 @@ ui.onclick = (e) => {
       id.startsWith("auto") ? 0 : id.startsWith("raise") ? 1 : -1,
       goods[i].cost,
     );
-    document.getElementById("quote" + i)!.innerHTML = quote(i);
+    document.getElementById("quote" + i)!.innerHTML = quote(i, g);
     dirty = true;
     save();
     return;
@@ -2286,7 +2774,9 @@ ui.onclick = (e) => {
       case "next":
         if (g.phase !== "Report") return;
         tomorrow(g);
+        const morning = cashTracker(g);
         wages(g);
+        morning();
         return start(g);
       case "lane":
         lane = (lane + 1) % counters(g).length;
@@ -2298,32 +2788,6 @@ ui.onclick = (e) => {
         return switchTo("till");
       case "reverse":
         reverse = !reverse;
-        break;
-      case "prev":
-      case "nextShelf": {
-        const fs = shelves();
-        shelfId = g.fixtures.indexOf(
-          fs[
-            (fs.indexOf(g.fixtures[shelfId]) +
-              (id === "prev" ? -1 : 1) +
-              fs.length) %
-              fs.length
-          ],
-        );
-        focus();
-        break;
-      }
-      case "up":
-      case "down":
-        bin = (bin + (id === "up" ? 1 : 2)) % 3;
-        focus();
-        break;
-      case "boxPrev":
-      case "boxNext":
-        carton =
-          (carton + (id === "boxNext" ? 1 : -1) + g.boxes.length) %
-          g.boxes.length;
-        focus(true);
         break;
       case "pay":
         if (q && q.scan.every(Boolean)) {
@@ -2424,21 +2888,20 @@ engine.runRenderLoop(() => {
   }
 
   if (mode === "menu" || mode === "day") streetView.tick(t);
-  else if (
-    (!modal || modal === "order" || modal === "decor" || modal === "prices") &&
-    g.phase !== "Report"
-  ) {
-    if (hold && mode === "stock" && (holdTime -= dt) <= 0) {
-      holdTime = 0.32;
+  else if (!modal && g.phase !== "Report") {
+    if (hold && mode === "stock" && performance.now() >= holdTime) {
+      acted = true;
+      // Preserve the nominal rhythm across frame boundaries, never burst after a stall.
+      holdTime = Math.max(performance.now(), holdTime + 125);
       moveItem();
     }
     if (mode === "stock" && flying && !flying.isDisposed()) {
       age += dt;
-      const u = clamp(age / 0.29, 0, 1);
+      const u = clamp(age / 0.12, 0, 1);
       flying.position.copyFrom(
         V.Lerp(
-          new V(-1.46, 0.96, -0.94),
-          new V(0.52, 0.3 + bin * 0.78, -0.32),
+          new V(1.32, 0.81, -1.78),
+          new V(0, 0.3 + bin * 0.78, -0.32),
           reverse ? 1 - u : u,
         ),
       );
@@ -2452,22 +2915,39 @@ engine.runRenderLoop(() => {
 
     if (
       deliveryStep(g, real, (s) => {
-        if(settings.alerts==="On"&&s==="At the door!"){sound(660,.24);setTimeout(()=>sound(880,.35),120)}
+        if (settings.alerts === "On" && s === "At the door!") {
+          sound(660, 0.24);
+          setTimeout(() => sound(880, 0.35), 120);
+        }
         say(s);
       })
     ) {
       dirty = true;
       save();
-      if (!modal && ["shop", "basement"].includes(mode)) draw();
+      if (mode === "stock" && !hold) {
+        focus();
+        draw();
+      } else if (!modal && ["shop", "basement"].includes(mode)) draw();
     }
     updateText(document.querySelector("#eta"), eta());
     const unloading = storage.tick(g, t);
     const running = g.phase !== "Morning";
-    if(settings.dirt==="On") dirtStep(g,real);if (running && clockStep(g, real)) {
+    if (settings.dirt === "On") dirtStep(g, real);
+    if (running && clockStep(g, real)) {
       save();
       draw();
     }
-    const near = running && mode !== "stock" && guests.tick(g, dt, t);
+    const selectedShelf = mode === "stock" ? g.fixtures[shelfId] : undefined;
+    const heldBox = selectedShelf ? g.boxes[carton] : undefined;
+    const before = selectedShelf?.bins.map((b) => b.n);
+    const near = running && guests.tick(g, dt, t);
+    if (
+      selectedShelf &&
+      before?.some((n, i) => n !== selectedShelf.bins[i].n)
+    ) {
+      focus(true);
+      draw();
+    }
     const pickup = bench.tick(g.phone, dt, t);
     if (mode === "packing" && g.phone?.sealed && g.phone.progress > 1.4)
       switchTo("shop");
@@ -2491,8 +2971,11 @@ engine.runRenderLoop(() => {
         !g.trips.length &&
         !g.phone?.sealed &&
         !modal &&
-        mode === "shop"
+        !sweeping &&
+        mode === "shop" &&
+        (settings.jobs === "Off" || (jobsLeft -= Math.min(real, 1)) <= 0)
       ) {
+        toast.hidden = true;
         closeDay(g);
         if (g.history.at(-1)?.day !== g.day)
           g.history.push({
@@ -2505,7 +2988,7 @@ engine.runRenderLoop(() => {
         draw();
       }
     }
-    if (mode !== "stock" && !["Report"].includes(g.phase)) {
+    if (!["Report"].includes(g.phase)) {
       const hadCall = !!g.phone,
         appointments = g.log.appointments;
       const result = staffTick(
@@ -2519,12 +3002,15 @@ engine.runRenderLoop(() => {
         lane,
         cleaner.active,
         settle,
+        selectedShelf ? { shelf: selectedShelf, box: heldBox } : undefined,
       );
       if (appointments < g.log.appointments && mode === "shop")
         say("Grooming complete · +₱200");
       if (!hadCall && g.phone && mode === "shop")
         say("Phone order · Open Notebook");
       if (result) {
+        // Stockers may have just consumed an earlier box and shifted the array.
+        if (heldBox) carton = Math.max(0, g.boxes.indexOf(heldBox));
         dirty = true;
         save();
         if (!modal && mode !== "edit") draw();
@@ -2537,7 +3023,7 @@ engine.runRenderLoop(() => {
         till.refresh(q);
         draw();
       }
-      till.tick(dt, t, guests.waiting(g,lane));
+      till.tick(dt, t, guests.waiting(g, lane));
       const c = document.querySelector<HTMLElement>("#combo");
       if (c && q) {
         const left = Math.max(0, settings.window - (t - q.last));
@@ -2954,11 +3440,34 @@ function coverage() {
         "%"
     : "Clean";
 }
+function badge(n: number) {
+  return n ? '<small class="alert9">' + n + "</small>" : "";
+}
 function unread() {
   return (
-    !g.mailRead.includes("letter") ||
-    anniversaries.some((n) => g.day > n && !g.claimed.includes("gift" + n)) ||
-    (g.logins.length < 7 && !g.logins.includes(new Date().toDateString()))
+    +!g.mailRead.includes("letter") +
+    anniversaries.filter((n) => g.day > n && !g.claimed.includes("gift" + n))
+      .length +
+    Number(canClaim())
+  );
+}
+function canClaim() {
+  return g.logins.length < 7 && !g.logins.includes(new Date().toDateString());
+}
+function xpMeter() {
+  const n = level(g),
+    v = g.xp - threshold(n);
+  return (
+    "Lv " +
+    n +
+    ' <progress value="' +
+    v +
+    '" max="' +
+    required(n) +
+    '"></progress> ' +
+    v +
+    "/" +
+    required(n)
   );
 }
 function activities() {
@@ -3060,7 +3569,14 @@ function activities() {
 }
 function settingsPanel() {
   const groups: Record<string, string[]> = {
-    Audio: ["alerts","master", "musicEnabled", "music", "soundEnabled", "effects"],
+    Audio: [
+      "alerts",
+      "master",
+      "musicEnabled",
+      "music",
+      "soundEnabled",
+      "effects",
+    ],
     Gameplay: [
       "difficulty",
       "window",
@@ -3069,7 +3585,8 @@ function settingsPanel() {
       "notifications",
       "bubbles",
     ],
-    Device: ["sensitivity",
+    Device: [
+      "sensitivity",
       "brightness",
       "quality",
       "battery",
@@ -3078,7 +3595,10 @@ function settingsPanel() {
     ],
   };
   const labels: Record<string, string> = {
-    alerts:"Notification sounds",sensitivity:"Camera sensitivity",master:"Master volume",music: "Music level",
+    alerts: "Notification sounds",
+    sensitivity: "Camera sensitivity",
+    master: "Master volume",
+    music: "Music level",
     effects: "Effects level",
     musicEnabled: "Music",
     soundEnabled: "Sound",
@@ -3092,10 +3612,11 @@ function settingsPanel() {
     quality: "Graphics",
   };
   return (
+    '<div class="prefs">' +
     Object.entries(groups)
       .map(
         ([title, items]) =>
-          "<h4>" +
+          "<div><h4>" +
           title +
           "</h4>" +
           items
@@ -3103,7 +3624,13 @@ function settingsPanel() {
               const v = settings[k as keyof typeof settings];
               return row(
                 labels[k] ?? k,
-                ["master", "music", "effects", "brightness","sensitivity"].includes(k)
+                [
+                  "master",
+                  "music",
+                  "effects",
+                  "brightness",
+                  "sensitivity",
+                ].includes(k)
                   ? '<input aria-label="' +
                       k +
                       '" type="range" id="' +
@@ -3114,16 +3641,18 @@ function settingsPanel() {
                   : B("opt-" + k, String(v), "light"),
               );
             })
-            .join(""),
+            .join("") +
+          "</div>",
       )
       .join("") +
-    "<p>Reload to apply model detail. Resolution changes immediately.</p><h4>Local saves</h4>"
+    "</div><p>Reload to apply model detail. Resolution changes immediately.</p><h4>Local saves</h4>"
   );
 }
 ui.oninput = (e) => {
   const el = e.target as HTMLInputElement;
   if (
-    el.id==="sensitivity"||el.id === "master" ||
+    el.id === "sensitivity" ||
+    el.id === "master" ||
     el.id === "brightness" ||
     el.id === "effects" ||
     el.id === "music"

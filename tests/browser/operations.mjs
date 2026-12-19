@@ -85,6 +85,7 @@ try {
       if (!(await state()).dirt.length) break;
     }
     assert.equal((await state()).dirt.length, 0);
+    await click("fold");
     await click("pet");
     await click("adopt");
     await click("pet");
@@ -128,6 +129,7 @@ try {
   await click("wing0");
   assert.equal((await state()).wing, 2);
   await click("back");
+  await click("fold");
   await click("plan");
   await click("locate4");
   await shot("expanded");
