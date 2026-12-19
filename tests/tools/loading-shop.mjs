@@ -7,8 +7,8 @@ import {
   expand,
   ticket,
   threshold,
-} from "../src/game.ts";
-import { license } from "../src/team.ts";
+} from "../../src/game.ts";
+import { license } from "../../src/team.ts";
 export function savedShop(scenario) {
   if (scenario === "empty") return fresh("Early morning");
   const game = fresh("Busy Paws");

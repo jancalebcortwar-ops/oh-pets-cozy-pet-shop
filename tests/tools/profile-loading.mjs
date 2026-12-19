@@ -1,4 +1,4 @@
-// Usage: node tests/profile-loading.mjs /path/to/v091
+// Usage: node tests/tools/profile-loading.mjs /path/to/v091
 // Build both revisions with the same test-only hook. Never expose the scene in production.
 import assert from "node:assert/strict";
 import { resolve } from "node:path";

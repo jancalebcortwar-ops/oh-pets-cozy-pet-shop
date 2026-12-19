@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { preview } from "vite";
 import { chromium } from "playwright";
-import { savedShop } from "../loading-shop.mjs";
+import { savedShop } from "../tools/loading-shop.mjs";
 const server = await preview({ preview: { port: 4292, strictPort: true } });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
