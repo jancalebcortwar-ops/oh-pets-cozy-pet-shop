@@ -1,4 +1,4 @@
-# Oh! Pets: Cozy Pet Shop · v0.9.1 mobile startup hotfix
+# Oh! Pets: Cozy Pet Shop · v0.9.2 loading stability hotfix
 
 A single-player landscape management sim built with Babylon.js, TypeScript and Vite. Models, signs, packaging, sounds and music are procedural. Fredoka and Nunito are bundled via Fontsource. No payment or banking service is involved.
 
@@ -8,7 +8,11 @@ A single-player landscape management sim built with Babylon.js, TypeScript and V
 
 The HTML splash uses the locally bundled official icon. The menu, saved-shop check and settings work without WebGL. On touch devices the default is Low unless a preference has been saved. Choose a preset in **Settings** before entering a shop.
 
-After **Create shop** or **Continue Game**, the game imports the 3D runtime and reports eight initialization milestones. Register geometry and visiting customers load on demand. **Retry** reloads the page if the menu or runtime fails. Music and sound start after a gesture. **Reduced Effects** disables the splash animations.
+After **Create shop** or **Continue Game**, the loading screen shows the current operation, elapsed time and counts for meshes, materials and textures. Progress counts completed initialization stages. The percentage may stay steady as the game loads individual fixtures and rows. Progress reaches 100% after the first scene renders and the graphics readiness check completes.
+
+If a phone stalls, reload and select **Safe Mode · On** in the main menu before choosing **Continue Game**. This session uses a smaller drawing buffer, simpler shelves, products and shop scenery. The regular graphics preference and inventory remain intact. **Retry** returns to the menu after a startup failure. Enable Safe Mode again after a reload. WebGL support is required in both modes. Include the stage name and diagnostics when reporting a loading failure.
+
+Music and sound start after a gesture. **Reduced Effects** disables the splash animations.
 
 Open **Settings** with the pause button. Auto adjusts the rendering resolution to the device. Tune camera sensitivity, notification sounds and volume here. Choose Low for lighter models, smaller textures, fewer street details and reduced rendering resolution. High uses more detailed curved surfaces, a larger floor texture and additional material highlights. Resolution changes immediately. Reload for geometry and texture changes. Battery saver limits rendering frequency and resolution.
 

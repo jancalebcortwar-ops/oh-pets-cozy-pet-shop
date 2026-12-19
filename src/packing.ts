@@ -1,3 +1,4 @@
+import { batch, safeMode } from "./loading";
 import {
   person,
   node,
@@ -33,34 +34,39 @@ function carton(p: N) {
     box(tag, 0.22 + i * 0.04, 0.06, -0.43, 0.018, 0.02, 0.23, oak);
   return { lid, tag };
 }
-export function packing(shop: N) {
-  const p = node(null),
-    worker = person(shop, 16),
-    parcel = node(worker.root, 0, 0.6, -0.5);
-  carton(parcel);
-  parcel.scaling.setAll(0.68);
-  worker.root.setEnabled(false);
+export async function packing(shop: N) {
+  const p = node(null);
+  let courier: ReturnType<typeof createCourier> | undefined;
+  function createCourier() {
+    const worker = person(shop, 16);
+    const parcel = node(worker.root, 0, 0.6, -0.5);
+    carton(parcel);
+    parcel.scaling.setAll(0.68);
+    return { worker, parcel };
+  }
   box(p, 0, 1, 2.4, 14, 8, 0.1, mint);
   box(p, 0, 0.6, 0, 10, 1.2, 5, wood);
   box(p, 0, 1.2, 0, 10, 0.1, 4.9, "#ffdaa6");
   box(p, -1.37, 1.84, 2.25, 3, 0.61, 0.18, pine);
   label(p, -1.37, 1.84, 2.13, 2.58, 0.45, "Oh! Pets · Post", milk);
+  await batch("Packing table");
   const target = node(p, 0.87, 1.26, 0);
   const { lid, tag } = carton(target);
   pot(p, 1.52, 1.36, -0.72, 0.32, 0.18, pink);
   pot(p, 1.52, 1.46, -0.72, 0.21, 0.02, milk);
   box(p, -0.74, 1.255, -0.26, 2.18, 0.015, 1.38, "#96cfbc");
-  for (let i = 0; i < 22; i++)
-    box(
-      p,
-      -1.75 + i * 0.096,
-      1.267,
-      -0.87,
-      0.009,
-      0.005,
-      i % 5 === 0 ? 0.13 : 0.07,
-      milk,
-    );
+  if (!safeMode)
+    for (let i = 0; i < 22; i++)
+      box(
+        p,
+        -1.75 + i * 0.096,
+        1.267,
+        -0.87,
+        0.009,
+        0.005,
+        i % 5 === 0 ? 0.13 : 0.07,
+        milk,
+      );
   for (let i = 0; i < 4; i++)
     box(p, 0, 1.254, -1.08 - i * 0.34, 9, 0.005, 0.014, wood);
   let items = node(p);
@@ -104,8 +110,12 @@ export function packing(shop: N) {
     if (o?.sealed && !moving.length)
       lid.rotation.x = Math.max(0, lid.rotation.x - dt * 4);
     tag.setEnabled(lid.rotation.x < 0.2);
-    worker.root.setEnabled(!!o?.sealed);
-    if (!o?.sealed) return false;
+    if (!o?.sealed) {
+      courier?.worker.root.setEnabled(false);
+      return false;
+    }
+    const { worker, parcel } = (courier ??= createCourier());
+    worker.root.setEnabled(true);
     const end = o.route.length - 1,
       out = o.progress >= end,
       offset = Math.min(
