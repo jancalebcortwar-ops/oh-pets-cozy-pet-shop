@@ -1341,3 +1341,11 @@ body:has(.receipt9) output {
   box-shadow: 0 1.6vh 3vh #4e70582b;
   pointer-events: none;
 }
+.title #safeMode {
+  font-size: 0.95rem;
+  width: 11rem;
+}
+#tip {
+  text-align: center;
+  max-width: 94vw;
+}

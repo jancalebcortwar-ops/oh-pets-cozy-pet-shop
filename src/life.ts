@@ -1,3 +1,4 @@
+import { batch } from "./loading";
 import { counters, laneQueue } from "./game";
 import { happy } from "./daily";
 import { settings } from "./sound";
@@ -407,6 +408,16 @@ export function life(p: N, changed: () => void, say: (s: string) => void) {
   return {
     tick,
     depart,
+    async prepare(g: Game) {
+      const ids = new Set(
+        [...g.queue, ...g.trips, ...g.departures].map((a) => a.who),
+      );
+      let count = 0;
+      for (const id of ids) {
+        await batch("Customer " + ++count + "/" + ids.size);
+        shopper(id);
+      }
+    },
     reset,
     waiting: (g: Game, lane: number) =>
       people

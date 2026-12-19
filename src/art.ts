@@ -1,3 +1,4 @@
+import { batch, safeMode } from "./loading";
 import { fabric } from "./team";
 import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -20,7 +21,7 @@ export { N, V };
 export const canvas = document.querySelector("canvas")!;
 export const engine = new Engine(
   canvas,
-  settings.quality !== "Low",
+  !safeMode && settings.quality !== "Low",
   { stencil: false },
   false,
 );
@@ -142,11 +143,23 @@ export function pot(
   );
 }
 // Batch rigid geometry in local coordinates, preserving moving joints and tap targets.
+// Both paths use the same grouping. Startup can yield between material groups.
 export function pack(p: N) {
+  for (const _ of groupsToMerge(p)) {
+    /* immediate edit or interaction */
+  }
+  return p;
+}
+export async function packLoading(p: N, name: string) {
+  await batch(name);
+  for (const _ of groupsToMerge(p)) await batch(name, false);
+}
+function* groupsToMerge(p: N): Generator<void> {
   const groups = new Map<unknown, Mesh[]>();
   for (const n of p.getChildren()) {
-    if (n instanceof N && !(n instanceof Mesh)) pack(n);
-    if (!(n instanceof Mesh) || n.instances?.length) continue;
+    if (n instanceof N && !(n instanceof Mesh)) yield* groupsToMerge(n);
+    if (!(n instanceof Mesh) || n.instances?.length || n.hasThinInstances)
+      continue;
     const a = groups.get(n.material) ?? [];
     a.push(n);
     groups.set(n.material, a);
@@ -157,10 +170,15 @@ export function pack(p: N) {
         m.parent = null;
         m.computeWorldMatrix(true);
       }
-      const m = Mesh.MergeMeshes(a, true, true)!;
-      m.parent = p;
+      for (let offset = 0; offset < a.length; offset += 48) {
+        const group = a.slice(offset, offset + 48);
+        const m =
+          group.length === 1 ? group[0] : Mesh.MergeMeshes(group, true, true);
+        if (!m) throw new Error("Geometry merge failed");
+        m.parent = p;
+        yield;
+      }
     }
-  return p;
 }
 function texture(
   key: string,
@@ -207,7 +225,7 @@ export function shadow(
   d: number,
   y = 0.018,
 ) {
-  if (!detail && y > 0.05) return;
+  if (safeMode || (!detail && y > 0.05)) return;
   const b = CreatePlane("", { width: w, height: d }, scene);
   b.parent = p;
   b.rotation.x = Math.PI / 2;
@@ -656,8 +674,13 @@ export function lighting(shop: N, lower: N) {
 
 import { settings } from "./sound";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
-export const detail =
-  settings.quality === "High" ? 2 : settings.quality === "Low" ? 0 : 1;
+export const detail = safeMode
+  ? 0
+  : settings.quality === "High"
+    ? 2
+    : settings.quality === "Low"
+      ? 0
+      : 1;
 // Extruded rounded profile with two inset rims and smooth chamfers.
 export function trim(
   p: N,
@@ -670,6 +693,7 @@ export function trim(
   color: string,
   r = Math.min(0.12, w * 0.21, h * 0.26),
 ) {
+  if (safeMode) return box(p, x, y, z, w, h, d, color);
   const mesh = new Mesh("joinery", scene),
     v = new VertexData(),
     pos: number[] = [],
@@ -767,6 +791,19 @@ export function mascot(c: CanvasRenderingContext2D, cat: boolean) {
   spot(128, 149, 10, 7, ink);
 }
 export function parquet(p: N, y = 0.006, width = 14) {
+  if (safeMode) {
+    box(
+      p,
+      width === 14 ? 0 : 7 + width / 2,
+      y - 0.01,
+      0,
+      width,
+      0.02,
+      10,
+      "#efba81",
+    );
+    return;
+  }
   const surface = print(
     p,
     0,
@@ -788,7 +825,8 @@ export function parquet(p: N, y = 0.006, width = 14) {
         for (let i = -38; i <= 38; i++) {
           const x = (j * 8 - i) * 26,
             b = i * 26;
-          if (Math.abs(x) > 970) continue;
+          // Skip tiles fully outside the rotated canvas, including both planks.
+          if (Math.abs(x - b) > 930 || Math.abs(x + b) > 730) continue;
           for (let k = 0; k < 2; k++) {
             c.save();
             c.translate(x + 130 * k, b);
@@ -804,7 +842,7 @@ export function parquet(p: N, y = 0.006, width = 14) {
             c.fillRect(0, 0, 103.1, 25.1);
             c.fillStyle = "#fff6ce88";
             c.fillRect(0, 0, 103, 0.94);
-            for (let l = 0; l < 6; l++) {
+            for (let l = 0; l < (detail ? 6 : 0); l++) {
               const yy = rand() * 21 + 2;
               c.strokeStyle = l % 2 ? "#b5613526" : "#fff3d536";
               c.beginPath();

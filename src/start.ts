@@ -1,6 +1,6 @@
 declare global {
   interface Window {
-    startError: () => void;
+    startError: (reason?: string) => void;
     watchdog: number;
   }
 }
@@ -10,6 +10,6 @@ await new Promise((resolve) =>
 );
 import("./main").catch((error) => {
   console.error(error);
-  window.startError();
+  window.startError(error instanceof Error ? error.message : String(error));
 });
 export {};

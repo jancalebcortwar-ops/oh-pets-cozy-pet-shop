@@ -1,3 +1,13 @@
+import {
+  safeMode,
+  toggleSafeMode,
+  begin,
+  monitor,
+  progress,
+  complete,
+  loading,
+  batch,
+} from "./loading";
 import type { N } from "./art";
 import { dirtStep } from "./daily";
 import { rowCapacity, capacity, improve, tiers } from "./game";
@@ -196,7 +206,7 @@ delta.id = "delta";
 delta.hidden = true;
 document.body.append(delta);
 function save() {
-  if (mode === "menu") return;
+  if (loading() || mode === "menu") return;
   recordCash();
   const count = g.savedRewards.length;
   bank(g, settings.dirt === "On");
@@ -253,16 +263,6 @@ function save() {
 }
 // Equal-weight milestones. Yield between CPU-bound builders for a painted frame.
 const boot = document.getElementById("boot")!;
-let completed = 0;
-async function progress(next: string) {
-  const percentage = Math.round((++completed * 100) / 8);
-  document.getElementById("stage")!.textContent =
-    next + " · " + percentage + "%";
-  document.getElementById("progress")!.style.width = percentage + "%";
-  await new Promise((resolve) =>
-    requestAnimationFrame(() => setTimeout(resolve, 0)),
-  );
-}
 if (
   saved &&
   (!Array.isArray(saved.fixtures) ||
@@ -421,11 +421,15 @@ function start(game: Game) {
   if (!entered) {
     entered = true;
     ui.inert = true;
+    ui.style.visibility = "hidden";
     boot.hidden = false;
-    window.watchdog = window.setTimeout(window.startError, 60000);
+    begin();
     enter(game);
     return;
   }
+  activate(game);
+}
+function activate(game: Game) {
   g = game;
   recordCash = cashTracker(g);
   prior = g.cash;
@@ -893,7 +897,12 @@ function draw() {
       "</h1><h2>Cozy Pet Shop</h2>" +
       B("new", paw + "New Game") +
       B("continue", "Continue Game", "light", !saved) +
-      B("settings", "Settings · v0.9.1", "light") +
+      B("settings", "Settings · v0.9.2", "light") +
+      B(
+        "safeMode",
+        "Safe Mode · " + (safeMode ? "On" : "Off"),
+        safeMode ? "" : "light",
+      ) +
       "</div>";
   else if (mode === "mop" || mode === "petting")
     s =
@@ -1934,7 +1943,7 @@ function dialog() {
   if (modal === "settings")
     return panel(
       back +
-        "<h3>Settings · v0.9.1</h3>" +
+        "<h3>Settings · v0.9.2</h3>" +
         settingsPanel() +
         B("importSave", "Import", "light") +
         (saved
@@ -2135,6 +2144,11 @@ function measureFrame(seconds: number) {
   }
 }
 function resize() {
+  if (safeMode) {
+    engine.setHardwareScalingLevel(Math.max(1, innerWidth / 512));
+    engine.resize();
+    return;
+  }
   engine.setHardwareScalingLevel(
     Math.max(
       settings.quality === "High" || settings.battery === "On"
@@ -2156,6 +2170,11 @@ ui.onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.id;
   if (!id) return;
 
+  if (id === "safeMode") {
+    toggleSafeMode();
+    draw();
+    return;
+  }
   sound(345, 0.045);
   const i = Number(id.replace(/\D/g, "")),
     q = front,
@@ -3414,7 +3433,7 @@ draw();
 boot.hidden = true;
 const selectedGame = await selection;
 document.body.classList.remove("lobby");
-await progress("Preparing the 3D shop");
+await progress("Starting WebGL");
 const {
   finishingTasks,
   wages,
@@ -3458,25 +3477,29 @@ const {
   studio,
   swatches,
 } = await import("./runtime");
+monitor(scene);
 resize();
-await progress("Setting the shop signs");
+await progress("Loading fonts");
 await Promise.all(
   [600, 700].map((w) => document.fonts.load(w + " 30px Fredoka")),
 );
-await progress("Getting products ready");
-const streetView = street();
-await progress("Loading furniture");
-const room = shop(),
-  bench = packing(room.p),
-  storage = depot(room.p),
-  view = storeView(room.p);
+await progress("Building storefront");
+const streetView = await street();
+await progress("Building shop floor");
+const room = await shop();
+await progress("Preparing packing station");
+const bench = await packing(room.p);
+await progress("Preparing depot");
+const storage = await depot(room.p);
+await progress("Setting up displays");
+const view = storeView(room.p);
 const finish = studio(room.p, streetView.p);
-await progress("Preparing shop lighting");
 let till: ReturnType<typeof checkout>;
-await progress("Welcoming our furry friends");
+await progress("Lighting and pet models");
 const illuminate = lighting(room.p, storage.p);
-const cleaner = janitorial(room.p),
-  dog = puppy(room.p);
+const cleaner = janitorial(room.p);
+await batch("Pet models");
+const dog = puppy(room.p);
 const guests = life(
   room.p,
   () => {
@@ -3580,20 +3603,28 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", save);
 resize();
-await progress("Almost ready!");
+await progress("Restoring furniture");
 room.p.setEnabled(false);
 bench.p.setEnabled(false);
 storage.p.setEnabled(false);
 view.stock.setEnabled(false);
-
-frame("day", home(), 1, 0);
+await room.restore(selectedGame.wing);
+await view.restore(selectedGame);
+await progress("Restoring customers");
+await guests.prepare(selectedGame);
+await batch("Applying shop layout");
+activate(selectedGame);
+await progress("Drawing first frame");
+frame(mode, camera(), 1, 0);
 scene.render();
+await progress("Checking graphics");
 await scene.whenReadyAsync();
-await progress("Ready!");
-ui.inert = false;
-start(selectedGame);
 scene.render();
-clearTimeout(window.watchdog);
+await progress("Ready");
+complete();
+save();
+ui.inert = false;
+ui.style.visibility = "";
 boot.remove();
 window.setInterval(rewardTick, 1000);
 engine.runRenderLoop(() => {

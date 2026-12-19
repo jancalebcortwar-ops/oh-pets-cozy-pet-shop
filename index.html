@@ -39,6 +39,8 @@
         overflow: hidden;
       }
       #boot[hidden] { display: none; }
+      #boot.failed img { height: 20vh; }
+      #boot.failed #stage { max-width: 88vw; text-align:center; overflow-wrap:anywhere; }
       #boot img {
         height: min(50vh, 55vw);
         border-radius: 23%;
@@ -162,7 +164,7 @@
       <div id="stage" role="status">Preparing your pet shop… 0%</div>
       <div id="tip"></div>
       <button id="retry" hidden onclick="location.reload()">Retry</button
-      ><small>v0.9.1</small>
+      ><small>v0.9.2</small>
     </div>
     <script>
       document.getElementById("tip").textContent = [
@@ -181,7 +183,7 @@
         )
           document.getElementById("boot").classList.add("quiet");
       } catch {}
-      window.startError = () => {
+      window.startError = (reason) => {
         const splash = document.getElementById("boot");
         if (splash) {
           splash.hidden = false;
@@ -190,7 +192,8 @@
         }
         const message = document.getElementById("stage");
         if (message) {
-          message.textContent = "We couldn’t open the shop. Try loading again.";
+          message.textContent = "Couldn’t open shop. " + (reason || "Loading timed out. Try again.").slice(0,160);
+          splash.classList.add("failed");
           document.getElementById("retry").hidden = false;
         }
       };

@@ -1,8 +1,19 @@
+import { batch, safeMode } from "./loading";
 import { ornament } from "./ornament";
 import { rowCapacity } from "./game";
 import "@babylonjs/core/Meshes/instancedMesh";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { sticker, trim, parquet, blossoms, print, mascot, pallet } from "./art";
+import {
+  packLoading,
+  sticker,
+  trim,
+  parquet,
+  blossoms,
+  print,
+  mascot,
+  pallet,
+} from "./art";
 import {
   node,
   pack,
@@ -25,67 +36,83 @@ import {
   N,
 } from "./art";
 import { goods, catalog, kind, type Fixture, type Game } from "./game";
-export function shop() {
+export async function shop() {
   const p = node(null);
   const right = node(p);
   const floor = node(p, 0, 0, 0, "floor");
   box(floor, 0, -0.11, 0, 14, 0.22, 10, wood);
+  await batch("Floor texture");
   parquet(floor);
+  await batch("Delivery pallets");
   for (const x of [-5.98]) for (const z of [2.28, 1.16]) pallet(p, x, z);
-  for (const side of [-1, 1]) {
-    const x = side * 5.23;
-    trim(p, x, 1.39, 3.63, 1.87, 0.14, 0.45, oak);
-    blossoms(p, x, 1.56, 3.52);
-    for (const sign of [-1, 1])
-      for (let j = 0; j < 3; j++)
-        ball(
-          p,
-          x + sign * (0.735 - j * 0.08),
-          2.5,
-          3.58 - j * 0.025,
-          0.16,
-          1.94,
-          0.17,
-          j % 2 ? milk : "#ffaca7",
-        ).rotation.z = sign * 0.07;
-  }
-  for (const [i, x] of [0.04, 1.52, 3].entries()) {
-    if (i === 1) {
-      for (const [r, c, z] of [
-        [1.12, oak, 3.82],
-        [0.98, milk, 3.72],
-      ] as const)
-        pot(p, x, 2.9, z, r, 0.13, c).rotation.x = Math.PI / 2;
-      for (let n = 0; n < 12; n++)
-        ball(
-          p,
-          x + 0.41 * Math.sin(n * 0.524),
-          2.9 + 0.41 * Math.cos(n * 0.524),
-          3.634,
-          0.048,
-          0.048,
-          0.033,
-          pine,
-        );
+  if (!safeMode)
+    for (const side of [-1, 1]) {
+      await batch("Window boxes and curtains");
+      const x = side * 5.23;
+      trim(p, x, 1.39, 3.63, 1.87, 0.14, 0.45, oak);
+      blossoms(p, x, 1.56, 3.52);
       for (const sign of [-1, 1])
-        box(
-          p,
-          x + sign * 0.106,
-          3.005,
-          3.62,
-          0.043,
-          0.33,
-          0.04,
-          ink,
-        ).rotation.z = -sign * 0.8;
-      ball(p, x, 2.9, 3.58, 0.093, 0.093, 0.09, gold);
-    } else {
-      trim(p, x, 2.51, 3.82, 1.16, 1.43, 0.134, oak);
-      trim(p, x, 2.51, 3.74, 1.06, 1.32, 0.041, i ? mint : "#ffbc98");
-      print(p, x, 2.65, 3.7, 1.12, 1.12, "poster" + i, (c) => mascot(c, !!i));
-      label(p, x, 2.095, 3.69, 0.91, 0.214, i ? "PURR CLUB" : "GOOD DOG", milk);
+        for (let j = 0; j < 3; j++)
+          ball(
+            p,
+            x + sign * (0.735 - j * 0.08),
+            2.5,
+            3.58 - j * 0.025,
+            0.16,
+            1.94,
+            0.17,
+            j % 2 ? milk : "#ffaca7",
+          ).rotation.z = sign * 0.07;
     }
-  }
+  if (!safeMode)
+    for (const [i, x] of [0.04, 1.52, 3].entries()) {
+      await batch("Wall art " + (i + 1));
+      if (i === 1) {
+        for (const [r, c, z] of [
+          [1.12, oak, 3.82],
+          [0.98, milk, 3.72],
+        ] as const)
+          pot(p, x, 2.9, z, r, 0.13, c).rotation.x = Math.PI / 2;
+        for (let n = 0; n < 12; n++)
+          ball(
+            p,
+            x + 0.41 * Math.sin(n * 0.524),
+            2.9 + 0.41 * Math.cos(n * 0.524),
+            3.634,
+            0.048,
+            0.048,
+            0.033,
+            pine,
+          );
+        for (const sign of [-1, 1])
+          box(
+            p,
+            x + sign * 0.106,
+            3.005,
+            3.62,
+            0.043,
+            0.33,
+            0.04,
+            ink,
+          ).rotation.z = -sign * 0.8;
+        ball(p, x, 2.9, 3.58, 0.093, 0.093, 0.09, gold);
+      } else {
+        trim(p, x, 2.51, 3.82, 1.16, 1.43, 0.134, oak);
+        trim(p, x, 2.51, 3.74, 1.06, 1.32, 0.041, i ? mint : "#ffbc98");
+        print(p, x, 2.65, 3.7, 1.12, 1.12, "poster" + i, (c) => mascot(c, !!i));
+        label(
+          p,
+          x,
+          2.095,
+          3.69,
+          0.91,
+          0.214,
+          i ? "PURR CLUB" : "GOOD DOG",
+          milk,
+        );
+      }
+    }
+  await batch("Ceiling and trim");
   for (let j = 0; j < 2; j++)
     box(p, 0, 3.94 + j * 0.17, 3.72, 14, 0.15, 0.44, j ? oak : wood);
   for (let k = -3; k <= 3; k++) box(p, k * 2, 4.79, 1, 0.17, 0.22, 6, oak);
@@ -96,6 +123,7 @@ export function shop() {
       ball(p, x + j * 0.076, 2, 3.6, 0.108, 0.25, 0.121, pine).rotation.z =
         -j * 0.54;
   }
+  await batch("Walls and windows");
   box(p, -5.6, 3, 4.12, 2.8, 6, 0.2, "#fff0cd");
   box(p, 2.4, 3, 4.12, 9.2, 6, 0.2, "#fff0cd");
   box(p, -3.2, 4.5, 4.12, 2, 3, 0.2, "#fff0cd");
@@ -109,6 +137,7 @@ export function shop() {
     box(p, i * 5.23, 2.4, 3.71, 0.08, 2, 0.1, milk);
     box(p, i * 5.23, 2.4, 3.71, 1.4, 0.08, 0.1, milk);
   }
+  await batch("Wall panels");
   // Wainscoting, window valances and a repeating wallpaper pattern.
   for (const side of [-1, 1]) {
     box(side > 0 ? right : p, side * 6.63, 0.64, 0, 0.12, 1.28, 10, pine);
@@ -125,13 +154,14 @@ export function shop() {
         j % 2 ? milk : pink,
       );
   }
-  for (let i = -9; i < 9; i++)
-    for (let j = 0; j < 5; j++) {
-      const x = i * 0.64 + 0.32 * (j % 2);
-      if (x > -2.15 && x < 4.23)
-        box(p, x, 1.8 + j * 0.61, 4, 0.1, 0.1, 0.04, "#f7ce98").rotation.z =
-          0.785;
-    }
+  if (!safeMode)
+    for (let i = -9; i < 9; i++)
+      for (let j = 0; j < 5; j++) {
+        const x = i * 0.64 + 0.32 * (j % 2);
+        if (x > -2.15 && x < 4.23)
+          box(p, x, 1.8 + j * 0.61, 4, 0.1, 0.1, 0.04, "#f7ce98").rotation.z =
+            0.785;
+      }
   for (const x of [-4.6, 0, 4.6]) {
     pot(p, x, 4.6, 2, 0.034, 2, oak);
     pot(p, x, 3.65, 2, 0.23, 0.35, pine, 4);
@@ -141,6 +171,7 @@ export function shop() {
     pot(p, x, 3.52, 2, 0.5, 0.08, gold);
     pot(p, x, 3.91, 2, 0.14, 0.16, oak);
   }
+  await batch("Doors and signs");
   box(p, -3.2, 0.01, 6, 5, 0.02, 5, "#e2c291");
   box(p, -3.2, 1.5, 7, 5, 3, 0.1, "#92cfa9");
   for (const x of [-4.25, -2.15]) box(p, x, 1.5, 3.87, 0.15, 3, 0.25, oak);
@@ -156,40 +187,52 @@ export function shop() {
     box(a, -i * 0.34, 1.25, -0.1, 0.07, 0.58, 0.08, gold);
     return a;
   });
-  pack(p);
+  await packLoading(p, "Batching room materials");
   let wing = -1,
     extension = node(p);
+  function* expandRoom(width: number) {
+    if (width === wing) return;
+    wing = width;
+    right.position.x = width * X;
+    extension.dispose();
+    extension = node(p);
+    const floor = node(extension, 0, 0, 0, "floor");
+    if (width) {
+      parquet(floor, 0.006, width * X);
+      box(floor, 7 + (width * X) / 2, -0.11, 0, width * X, 0.22, 10, wood);
+    }
+    for (let i = 0; i < width; i++) {
+      yield i;
+      const x = 6.85 + (i + 0.5) * X;
+
+      box(extension, x, 3, 4.12, X, 6, 0.2, "#fff0cd");
+      box(extension, x, 0.65, 3.95, X, 1.3, 0.14, mint);
+      box(extension, x, 1.37, 3.94, X, 0.1, 0.21, pine);
+      box(extension, x, 6.1, 2.9, X, 0.13, 2.5, oak);
+      if (i % 2 === 0) {
+        box(extension, x, 2.5, 3.94, 1.38, 1.9, 0.12, "#95d7d7");
+        for (const dx of [-0.7, 0, 0.7])
+          box(extension, x + dx, 2.5, 3.82, 0.08, 2, 0.09, milk);
+        trim(extension, x, 1.49, 3.7, 1.59, 0.13, 0.4, oak);
+        if (!safeMode) blossoms(extension, x, 1.63, 3.63);
+        box(extension, x, 4.9, 2, 0.068, 2.7, 0.068, pine);
+        box(extension, x, 5.14, 0, 0.22, 0.23, 8, wood);
+        pot(extension, x, 3.5, 2, 0.6, 0.16, gold);
+        pot(extension, x, 3.38, 2, 0.4, 0.1, milk);
+      }
+    }
+  }
   return {
     p,
+    async restore(width: number) {
+      for (const i of expandRoom(width))
+        await batch("Expansion " + (i + 1) + "/" + width);
+      if (width) await packLoading(extension, "Batching expanded room");
+    },
     resize(width: number) {
       if (width === wing) return;
-      wing = width;
-      right.position.x = width * X;
-      extension.dispose();
-      extension = node(p);
-      const floor = node(extension, 0, 0, 0, "floor");
-      if (width) {
-        parquet(floor, 0.006, width * X);
-        box(floor, 7 + (width * X) / 2, -0.11, 0, width * X, 0.22, 10, wood);
-      }
-      for (let i = 0; i < width; i++) {
-        const x = 6.85 + (i + 0.5) * X;
-
-        box(extension, x, 3, 4.12, X, 6, 0.2, "#fff0cd");
-        box(extension, x, 0.65, 3.95, X, 1.3, 0.14, mint);
-        box(extension, x, 1.37, 3.94, X, 0.1, 0.21, pine);
-        box(extension, x, 6.1, 2.9, X, 0.13, 2.5, oak);
-        if (i % 2 === 0) {
-          box(extension, x, 2.5, 3.94, 1.38, 1.9, 0.12, "#95d7d7");
-          for (const dx of [-0.7, 0, 0.7])
-            box(extension, x + dx, 2.5, 3.82, 0.08, 2, 0.09, milk);
-          trim(extension, x, 1.49, 3.7, 1.59, 0.13, 0.4, oak);
-          blossoms(extension, x, 1.63, 3.63);
-          box(extension, x, 4.9, 2, 0.068, 2.7, 0.068, pine);
-          box(extension, x, 5.14, 0, 0.22, 0.23, 8, wood);
-          pot(extension, x, 3.5, 2, 0.6, 0.16, gold);
-          pot(extension, x, 3.38, 2, 0.4, 0.1, milk);
-        }
+      for (const _ of expandRoom(width)) {
+        /* live shop expansion */
       }
       pack(extension);
     },
@@ -244,11 +287,18 @@ export function counter(parent: N) {
 
 export const X = 1.59,
   Z = 1.46;
-export function shelf(p: N, f: Fixture, g: Game, selected = -1, onlyRow = -1) {
+export function shelf(
+  p: N,
+  f: Fixture,
+  g: Game,
+  selected = -1,
+  onlyRow = -1,
+  frameOnly = false,
+) {
   const metal = f.type === 11 || f.type === 8,
     premium = f.type === 2 || catalog[f.type].level > 1;
   const frame = metal ? "#526e88" : premium ? pine : wood;
-  if (onlyRow < 0) {
+  if (onlyRow < 0 && !safeMode) {
     const a = catalog[f.type];
     if ([4, 5, 8, 19].includes(f.type)) {
       const c =
@@ -312,76 +362,108 @@ export function shelf(p: N, f: Fixture, g: Game, selected = -1, onlyRow = -1) {
     box(p, 0, 1.31, 0.34, 2.4, 2.62, 0.13, oak);
     for (const j of [-1, 1]) box(p, j * 1.16, 1.31, 0, 0.14, 2.62, 0.91, wood);
   }
-  for (let j = 0; j < 3; j++) {
-    if (onlyRow >= 0 && j !== onlyRow) continue;
-    const n = node(p, 0, 0.18 + j * 0.78, 0, "row" + j),
-      b = f.bins[j],
-      cap = rowCapacity(f, j);
-    if (f.tier > 1) {
-      box(n, 0, 0.175, 0.12, 2.14, 0.07, 0.58, gold);
-      for (let k = 1; k < f.tier; k++)
-        box(n, -1.05 + k * 0.09, 0, -0.56, 0.056, 0.114, 0.04, gold);
-    }
-    box(
-      n,
-      0,
-      0.38,
-      0.21,
-      2.2,
-      0.77,
-      0.07,
-      selected === j ? "#80dcb9" : "#bd7449",
-    );
-    trim(n, 0, 0, 0, 2.39, 0.16, 0.96, frame);
-    if (metal || f.type === 5) {
-      for (const k of [-1, 1])
-        box(n, k * 1.035, 0.162, -0.431, 0.035, 0.23, 0.04, frame);
-      box(n, 0, 0.267, -0.431, 2.103, 0.036, 0.044, frame);
-    }
-    if (premium) box(n, 0, 0.714, -0.153, 2.18, 0.029, 0.09, "#fff1ac");
-    shadow(n, 0, -0.156, 2.72, 0.71, 0.086);
-    box(n, 0, 0, -0.49, 2.3, 0.1, 0.04, milk);
-    const tag = node(n, 0, 0, 0, "tag" + j);
-    box(tag, 0, 0, -0.526, 1.37, 0.236, 0.03, selected === j ? gold : milk);
-    box(
-      tag,
-      -0.62,
-      0,
-      -0.55,
-      0.095,
-      0.16,
-      0.03,
-      !b.n ? "#eb5053" : b.n / cap < 0.4 ? "#e89937" : "#45bb83",
-    );
-    label(
-      tag,
-      0,
-      0,
-      -0.55,
-      1.09,
-      0.21,
-      (b.n ? "₱" + g.prices[b.sku] / 100 + "  " : "") + b.n + "/" + cap,
-    );
-    if (b.n) {
-      // Batch one unit by material, then share its geometry across the row.
-      const cols = Math.min(7, cap),
-        scale = Math.min(1, 5 / cols),
-        unit = node(n, (-(cols - 1) * 1.04) / cols, 0.08, -0.25);
-      unit.scaling.setAll(scale);
-      bag(unit, 0, 0, 0, b.sku);
-      pack(unit);
-      for (const mesh of unit.getChildMeshes()) {
-        if (!(mesh instanceof Mesh)) continue;
-        for (let k = 1; k < b.n; k++) {
-          const copy = mesh.createInstance("stock");
-          copy.parent = unit;
-          copy.position.x += ((k % cols) * 2.08) / cols / scale;
-          copy.position.z += (Math.floor(k / cols) * 0.37) / scale;
+  if (!frameOnly)
+    for (let j = 0; j < 3; j++) {
+      if (onlyRow >= 0 && j !== onlyRow) continue;
+      const n = node(p, 0, 0.18 + j * 0.78, 0, "row" + j),
+        b = f.bins[j],
+        cap = rowCapacity(f, j);
+      if (f.tier > 1) {
+        box(n, 0, 0.175, 0.12, 2.14, 0.07, 0.58, gold);
+        for (let k = 1; k < f.tier; k++)
+          box(n, -1.05 + k * 0.09, 0, -0.56, 0.056, 0.114, 0.04, gold);
+      }
+      box(
+        n,
+        0,
+        0.38,
+        0.21,
+        2.2,
+        0.77,
+        0.07,
+        selected === j ? "#80dcb9" : "#bd7449",
+      );
+      trim(n, 0, 0, 0, 2.39, 0.16, 0.96, frame);
+      if (metal || f.type === 5) {
+        for (const k of [-1, 1])
+          box(n, k * 1.035, 0.162, -0.431, 0.035, 0.23, 0.04, frame);
+        box(n, 0, 0.267, -0.431, 2.103, 0.036, 0.044, frame);
+      }
+      if (premium) box(n, 0, 0.714, -0.153, 2.18, 0.029, 0.09, "#fff1ac");
+      shadow(n, 0, -0.156, 2.72, 0.71, 0.086);
+      box(n, 0, 0, -0.49, 2.3, 0.1, 0.04, milk);
+      const tag = node(n, 0, 0, 0, "tag" + j);
+      box(tag, 0, 0, -0.526, 1.37, 0.236, 0.03, selected === j ? gold : milk);
+      box(
+        tag,
+        -0.62,
+        0,
+        -0.55,
+        0.095,
+        0.16,
+        0.03,
+        !b.n ? "#eb5053" : b.n / cap < 0.4 ? "#e89937" : "#45bb83",
+      );
+      label(
+        tag,
+        0,
+        0,
+        -0.55,
+        1.09,
+        0.21,
+        (b.n ? "₱" + g.prices[b.sku] / 100 + "  " : "") + b.n + "/" + cap,
+      );
+      if (b.n) {
+        // Batch one unit by material, then share its geometry across the row.
+        const cols = Math.min(7, cap),
+          scale = Math.min(1, 5 / cols),
+          unit = node(n, (-(cols - 1) * 1.04) / cols, 0.08, -0.25);
+        unit.scaling.setAll(scale);
+        if (safeMode && selected < 0)
+          box(unit, 0, 0.26, 0, 0.33, 0.52, 0.28, goods[b.sku].color);
+        else bag(unit, 0, 0, 0, b.sku);
+        pack(unit);
+        // Bound rendering by physical slots, never alter saved stock. Identity
+        // transforms can share a single translation buffer across product parts.
+        const count = Math.min(b.n, cap);
+        const matrices = new Float32Array(16 * count);
+        for (let k = 0; k < count; k++) {
+          const offset = k * 16;
+          for (let j = 0; j < 16; j += 5) matrices[offset + j] = 1;
+          matrices[offset + 12] = ((k % cols) * 2.08) / cols / scale;
+          matrices[offset + 14] = (Math.floor(k / cols) * 0.37) / scale;
+        }
+        for (const mesh of unit.getChildMeshes()) {
+          if (!(mesh instanceof Mesh)) continue;
+          if (
+            count > 1 &&
+            selected < 0 &&
+            !mesh.rotationQuaternion &&
+            !mesh.rotation.lengthSquared() &&
+            mesh.scaling.equalsToFloats(1, 1, 1) &&
+            mesh.getEngine().getCaps().instancedArrays
+          ) {
+            mesh.thinInstanceSetBuffer("matrix", matrices, 16, true);
+            mesh.thinInstanceEnablePicking = true;
+            continue;
+          }
+          for (let k = 1; k < count; k++) {
+            const copy = mesh.createInstance("stock");
+            copy.parent = unit;
+            copy.position.x += ((k % cols) * 2.08) / cols / scale;
+            copy.position.z += (Math.floor(k / cols) * 0.37) / scale;
+          }
         }
       }
     }
-  }
   if (onlyRow >= 0) return;
+  if (safeMode) {
+    for (const side of [-1, 1])
+      box(p, side * 1.16, 1.3, 0, 0.12, 2.6, 0.92, wood);
+    box(p, 0, 2.65, 0, 2.48, 0.34, 0.96, pine);
+    label(p, 0, 2.65, -0.5, 1.98, 0.33, catalog[f.type].name, milk);
+    return;
+  }
   const a = catalog[f.type];
   const color = [mint, gold, "#90bcec", pink][f.type % 4];
   trim(p, 0, 2.65, 0, 2.48, 0.34, 0.96, color);
@@ -407,6 +489,22 @@ export function furniture(p: N, f: Fixture, g: Game, id: string) {
     shelf(n, f, g);
     n.scaling.set(0.57, 0.76, 0.74);
   } else if (kind(f) === "Till") {
+    if (safeMode) {
+      box(n, 0, 0.45, 0, 1.47, 0.9, 0.9, mint);
+      box(n, 0, 0.94, 0, 1.52, 0.08, 1, wood);
+      box(n, 0.39, 1.14, 0, 0.52, 0.32, 0.13, ink);
+      label(
+        n,
+        0,
+        0.54,
+        -0.46,
+        1.2,
+        0.27,
+        f.type === 20 ? "EXPRESS" : "TILL",
+        pine,
+      );
+      return n;
+    }
     const { desk } = counter(n);
     desk.scaling.set(0.406 + Math.min(2, f.type - 12) * 0.022, 0.83, 0.82);
     desk.rotation.y = Math.PI;
@@ -512,29 +610,66 @@ export function storeView(p: N) {
   const live = new Map<string, { stamp: string; n: N }>();
   let deliveries = node(floor),
     manifest = "";
+  function syncFixture(g: Game, f: Fixture, i: number, prepared?: N) {
+    const stamp = JSON.stringify([
+      f.type,
+      f.tier,
+      f.bins.map((b) => [b.sku, b.n, g.prices[b.sku]]),
+    ]);
+    const old = live.get(f.id);
+    if (old?.stamp === stamp) {
+      // Mesh picking uses the current index. The model follows its persistent ID.
+      old.n.name = "f" + i;
+      old.n.position.set(f.x * X, 0, f.z * Z);
+      old.n.rotation.y = (f.r * Math.PI) / 2;
+      return;
+    }
+    old?.n.dispose();
+    live.set(f.id, { stamp, n: prepared ?? furniture(floor, f, g, "f" + i) });
+  }
   return {
     stock,
+    async restore(g: Game) {
+      for (const [i, f] of g.fixtures.entries()) {
+        await batch(
+          "Fixture " +
+            (i + 1) +
+            "/" +
+            g.fixtures.length +
+            " · " +
+            catalog[f.type].name,
+        );
+        if (!f.bins.length) {
+          syncFixture(g, f, i);
+          continue;
+        }
+        const rack = node(floor, f.x * X, 0, f.z * Z, "f" + i);
+        rack.rotation.y = (f.r * Math.PI) / 2;
+        rack.scaling.set(0.57, 0.76, 0.74);
+        shelf(rack, f, g, -1, -1, true);
+        for (let row = 0; row < 3; row++) {
+          await batch(
+            "Display " +
+              (i + 1) +
+              " · row " +
+              (row + 1) +
+              " · " +
+              f.bins[row].n +
+              " products",
+          );
+          shelf(rack, f, g, -1, row);
+        }
+        await packLoading(rack, "Batching display " + (i + 1));
+        syncFixture(g, f, i, rack);
+      }
+    },
     rebuild(g: Game, skip = -1) {
       // Keep unaffected fixtures and their merged product geometry alive.
       const keep = new Set<string>();
       g.fixtures.forEach((f, i) => {
         if (i === skip) return;
         keep.add(f.id);
-        const stamp = JSON.stringify([
-          f.type,
-          f.tier,
-          f.bins.map((b) => [b.sku, b.n, g.prices[b.sku]]),
-        ]);
-        const old = live.get(f.id);
-        if (old?.stamp === stamp) {
-          // Mesh picking uses the current index. The model follows its persistent ID.
-          old.n.name = "f" + i;
-          old.n.position.set(f.x * X, 0, f.z * Z);
-          old.n.rotation.y = (f.r * Math.PI) / 2;
-          return;
-        }
-        old?.n.dispose();
-        live.set(f.id, { stamp, n: furniture(floor, f, g, "f" + i) });
+        syncFixture(g, f, i);
       });
       for (const [id, old] of live)
         if (!keep.has(id)) {

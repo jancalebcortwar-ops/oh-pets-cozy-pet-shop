@@ -1,4 +1,5 @@
-import { pallet, trim, shadow } from "./art";
+import { batch, safeMode } from "./loading";
+import { packLoading, pallet, trim, shadow } from "./art";
 import {
   node,
   person,
@@ -18,14 +19,16 @@ import {
 } from "./art";
 import { crate } from "./shop";
 import { goods, type Game } from "./game";
-export function depot(shop: N) {
+export async function depot(shop: N) {
   const p = node(null);
   box(p, 0, -0.15, 0, 15, 0.3, 11, "#eabf87");
-  for (let i = -7; i <= 7; i++)
-    box(p, i, 0, 0, 0.986, 0.018, 10, i % 2 ? "#c5c5be" : "#cecec3");
+  if (!safeMode)
+    for (let i = -7; i <= 7; i++)
+      box(p, i, 0, 0, 0.986, 0.018, 10, i % 2 ? "#c5c5be" : "#cecec3");
   for (let j = -5; j <= 5; j++)
     box(p, 0, 0.011, j, 14, 0.004, 0.014, "#9c9a94");
   for (const j of [-1, 1]) {
+    await batch("Depot walls");
     pot(
       p,
       0,
@@ -42,6 +45,7 @@ export function depot(shop: N) {
     trim(p, j * 3, 3.36, 1.164, 1.95, 0.132, 0.26, "#fff1ac");
     box(p, j * 4.44, 0.015, -2, 0.059, 0.007, 1.44, gold);
   }
+  await batch("Depot lighting");
   for (let j = -8; j <= 8; j++)
     box(p, j * 0.529, 0.017, -1.27, 0.27, 0.009, 0.065, gold);
   box(p, 0, 3, 4, 15, 6, 0.2, "#a8d6bf");
@@ -58,6 +62,7 @@ export function depot(shop: N) {
   const text = label(p, -4.85, 0.083, 0.15, 1.48, 0.43, "Receiving", milk);
   text.rotation.x = Math.PI / 2;
   for (const n of [p, shop]) {
+    await batch("Access doors");
     const lower = n === p;
     const a = node(n, lower ? -4.92 : -5.52, 0, 3.63);
     a.scaling.setAll(lower ? 1 : 0.76);
@@ -85,11 +90,14 @@ export function depot(shop: N) {
     box(a, 0, 0.025, -0.81, 1.9, 0.05, 1.44, "#cd9453");
     pack(a);
   }
-  pack(p);
-  const worker = person(shop, 13),
-    carry = node(worker.root, 0, 0.59, -0.52);
-  worker.root.scaling.setAll(0.87);
-  worker.root.setEnabled(false);
+  await packLoading(p, "Batching depot materials");
+  let delivery: ReturnType<typeof createDelivery> | undefined;
+  function createDelivery() {
+    const worker = person(shop, 13);
+    const carry = node(worker.root, 0, 0.59, -0.52);
+    worker.root.scaling.setAll(0.87);
+    return { worker, carry };
+  }
   let rack = node(p),
     stamp = "",
     sku = -1;
@@ -162,8 +170,12 @@ export function depot(shop: N) {
   function tick(g: Game, t: number) {
     const d = g.pending[0];
     const active = d && !d.remaining && d.lower !== null;
-    worker.root.setEnabled(!!active);
-    if (!active) return false;
+    if (!active) {
+      delivery?.worker.root.setEnabled(false);
+      return false;
+    }
+    const { worker, carry } = (delivery ??= createDelivery());
+    worker.root.setEnabled(true);
     const midpoint = d.lower ? 4 : 2.5,
       travel = Math.min(d.travel, midpoint * 2 - d.travel);
     const lower = !!d.lower && travel >= 2.5;
