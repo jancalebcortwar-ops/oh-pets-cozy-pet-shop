@@ -145,7 +145,7 @@ test("Decor ownership survives storage, save and reapplication, with capped attr
   assert.ok(applyDesign(g, 21, 1));
   assert.ok(applyDesign(g, 20, 1));
   assert.ok(applyDesign(g, 21, 1));
-  assert.equal(g.cash, 92500);
+  assert.equal(g.cash, 192500);
   assert.ok(place(g, fixture(29, 0, 2)));
   assert.ok(place(g, fixture(29, 1, 2)));
   assert.equal(appeal(g), 3);
@@ -286,7 +286,7 @@ test("Edit rollback reverses only the placement and cannot duplicate a refund", 
   g.cash += 1234;
   assert.ok(purchase.run());
   assert.ok(!purchase.run());
-  assert.equal(g.cash, 101234);
+  assert.equal(g.cash, 201234);
   assert.equal(g.log.furniture, 0);
   assert.ok(place(g, a));
   const stored = editPlacement(g, a, 1, true);

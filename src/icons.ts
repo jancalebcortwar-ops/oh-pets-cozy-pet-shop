@@ -7,6 +7,11 @@ const shapes: Record<string, string> = {
   book: '<rect x="6" y="3" width="21" height="26" rx="4" fill="#ffc989"/><path d="M3 10h6M3 17h6M3 23h6M14 11h9m-9 6h9m-9 6h6"/>',
   edit: '<path fill="#ffd36f" d="m4 28 2-8L23 3l6 6L12 26Z"/><path d="m19 7 6 6M6 20l6 6"/>',
   plan: '<path fill="#abe3d5" d="m2 6 10-3 8 4 10-3v22l-10 3-8-4-10 3z"/><path d="M12 3v22m8 4V7"/>',
+  missions:
+    '<rect x="5" y="5" width="22" height="25" rx="4" fill="#fff1cb"/><path fill="#ffb568" d="M10 3h12v6H10z"/><path fill="none" d="m9 16 2 2 3-5m-5 10 2 2 3-5m4-5h5m-5 8h5"/>',
+  mail: '<rect x="2" y="7" width="28" height="20" rx="4" fill="#ffe7a0"/><path d="M3 10l13 10 13-10" fill="#fff6d8"/><circle cx="16" cy="19" r="4" fill="#ff9279"/>',
+  daily:
+    '<path fill="#ff8d86" d="M5 12h22v17H5z"/><path fill="#a6e3c8" d="M2 10h28v6H2zM13 10h6v19h-6z"/><path d="M16 10C-2 9 10-7 16 10C34 9 22-7 16 10" fill="#ffb872"/>',
   lights:
     '<path fill="#ffcf56" d="M12 24C11 19 6 18 6 12a10 10 0 1 1 20 0c0 6-5 7-6 12Z"/><path d="M13 28h6"/>',
   licenses:

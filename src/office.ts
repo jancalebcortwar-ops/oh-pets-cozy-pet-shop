@@ -56,7 +56,7 @@ export function office(
     "</h3>" +
     "<p>Cleanliness · " +
     (100 - 10 * g.dirt.length) +
-    "% · Tap dirt to mop</p>" +
+    "% · Swipe dirt to mop</p>" +
     (level(g) < 10
       ? ""
       : "<h4>Phone orders</h4>" +
@@ -259,6 +259,7 @@ export function staffTick(
   manual: number,
   protectedPatch: Patch | undefined,
   settle: (q: Ticket, auto: boolean) => void,
+  reserved?: { shelf: Fixture; box?: Game["boxes"][number] },
 ) {
   let changed = incoming(g, dt) || false;
   for (const [title, done] of [
@@ -328,6 +329,14 @@ export function staffTick(
       a.action.props.dispose();
       a.action = undefined;
     }
+    // Keep the employee's existing destination while the player has this stock in hand.
+    if (
+      reserved &&
+      ((a.box && a.box === reserved.box) || a.job === reserved.shelf)
+    ) {
+      activity.set(w, "Waiting for the shelf");
+      continue;
+    }
     if (clerk) {
       const target = a.box;
       if (
@@ -384,9 +393,10 @@ export function staffTick(
     };
     if (w.role === "Restocker" || w.role === "Stockroom") {
       const targetShelf = (f: Fixture) =>
-        w.role === "Stockroom"
+        f !== reserved?.shelf &&
+        (w.role === "Stockroom"
           ? kind(f) === "Storage"
-          : area(f) && kind(f) !== "Storage";
+          : area(f) && kind(f) !== "Storage");
 
       if (!a.box || !g.boxes.includes(a.box) || a.box.basement) {
         a.load.setEnabled(false);
@@ -395,6 +405,7 @@ export function staffTick(
           ? undefined
           : g.boxes.find(
               (b) =>
+                b !== reserved?.box &&
                 !b.basement &&
                 ![...team.values()].some(
                   (other) => other !== a && other.box === b,

@@ -227,7 +227,7 @@ export function review(g: Game, v: Visit, q?: Ticket) {
     5 -
       (missing ? 1 : 0) -
       (!q && missing ? 1 : 0) -
-      Number(!g.clean) -
+      Number(g.dirt.length >= 2) -
       Number(v.waiting > 60) -
       Number(!!q && q.errors > 1),
   );

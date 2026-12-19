@@ -33,9 +33,9 @@ import {
 import { license, hire, claim } from "../src/team.ts";
 import { track, wipe, bank, collectReward, care, happy } from "../src/daily.ts";
 const roundtrip = (g) => JSON.parse(JSON.stringify(g));
-test("₱1,000 starter can turn a profit without rewards or selling the free till", () => {
+test("₱2,000 starter can turn a profit without rewards or selling the free till", () => {
   let g = fresh("Mochi");
-  assert.equal(g.cash, 100000);
+  assert.equal(g.cash, 200000);
   assert.deepEqual(g.licenses, [0]);
   assert.equal(g.staff.length + g.boxes.length, 0);
   sell(g, 0);
@@ -49,10 +49,10 @@ test("₱1,000 starter can turn a profit without rewards or selling the free til
       goods.map((_, i) => +(i === 0)),
     ),
   );
-  assert.equal(g.cash, 31000);
+  assert.equal(g.cash, 131000);
   for (let i = 0; i < 210; i++) deliveryStep(g, 0.1, () => {});
   for (let i = 0; i < 6; i++) assert.ok(transfer(g, f, i % 2, 0));
-  assert.equal(g.cash, 31000);
+  assert.equal(g.cash, 131000);
   g.phase = "Open";
   const items = f.bins.flatMap((b) => Array(b.n).fill(b.sku));
   f.bins.forEach((b) => (b.n = 0));
@@ -68,7 +68,7 @@ test("₱1,000 starter can turn a profit without rewards or selling the free til
   assert.equal(pay(g, q), undefined);
   closeDay(g);
   const cash = g.cash;
-  assert.ok(cash > 100000);
+  assert.ok(cash > 200000);
   assert.equal(g.log.cost, 54000);
   assert.equal(g.log.sales, 105600);
   assert.equal(g.log.electricity, 2340);
@@ -94,7 +94,7 @@ test("power and prepaid wages settle once with a loss", () => {
   g.phase = "Closing";
   closeDay(g);
   closeDay(g);
-  assert.equal(g.cash, cash - 2513);
+  assert.equal(g.cash, cash - 2520);
   assert.ok(net(g.log) < 0);
   assert.equal(g.log.opening - totals(g.log).spent, g.cash);
 });
@@ -167,7 +167,7 @@ test("partial patches, pet supplies and saved mission rewards are conserved", ()
   assert.ok(care(g, "feed"));
   assert.equal(g.boxes.length, 0);
   assert.ok(happy(g));
-  assert.equal(g.cash, 100000);
+  assert.equal(g.cash, 200000);
   assert.equal(g.log.care, 9000);
   assert.equal(totals(g.log).spent, 0);
   g.phase = "Closing";

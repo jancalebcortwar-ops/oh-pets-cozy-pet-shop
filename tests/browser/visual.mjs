@@ -50,8 +50,8 @@ try {
   }));
   const url = "http://localhost:4199/oh-pets-cozy-pet-shop/";
   await page.addInitScript((g) => {
-    if (!localStorage.getItem("ohpets.v8"))
-      localStorage.setItem("ohpets.v8", JSON.stringify(g));
+    if (!localStorage.getItem("ohpets.v9"))
+      localStorage.setItem("ohpets.v9", JSON.stringify(g));
   }, g);
   const click = async (id) => {
     await page.waitForSelector("#" + id);
@@ -97,10 +97,10 @@ try {
   g.staff = [];
   g.queue = [ticket(g, [0, 1, 12], 1, 0.5)];
   await page.evaluate((g) => {
-    localStorage.setItem("ohpets.v8", JSON.stringify(g));
+    localStorage.setItem("ohpets.v9", JSON.stringify(g));
   }, g);
   await page.addInitScript(
-    (g) => localStorage.setItem("ohpets.v8", JSON.stringify(g)),
+    (g) => localStorage.setItem("ohpets.v9", JSON.stringify(g)),
     g,
   );
   await page.reload();
@@ -112,7 +112,7 @@ try {
   await shot("drawer");
   if (!before) {
     const state = () =>
-      page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
+      page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
     await page.touchscreen.tap(246, 203);
     await page.touchscreen.tap(743, 317);
     await click("undo");

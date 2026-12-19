@@ -14,12 +14,12 @@ function portrait(i: number) {
   );
 }
 export function feedback(g: Game, s: Summary, m: (n: number) => string) {
+  return reviews(s) + requests(g, s, m);
+}
+export function reviews(s: Summary) {
   const v = s.reviews,
-    data = demand(v),
     count = v.length,
     avg = count ? sum(v.map((a) => a.stars)) / count : 0;
-  const top = data.slice().sort((a, b) => b["sold out"] - a["sold out"])[0];
-  const best = Math.max(...s.log.sold);
   return (
     '<div class="feedback"><h4>Day ' +
     s.day +
@@ -51,7 +51,9 @@ export function feedback(g: Game, s: Summary, m: (n: number) => string) {
           names[a.who] +
           " · " +
           a.stars +
-          "/5</b> " +
+          "/5 · " +
+          Math.round(a.stars * 20) +
+          "%</b> " +
           a.positive +
           " " +
           a.issue +
@@ -74,6 +76,15 @@ export function feedback(g: Game, s: Summary, m: (n: number) => string) {
           "</small></div></div>",
       )
       .join("") +
+    "</div>"
+  );
+}
+export function requests(g: Game, s: Summary, m: (n: number) => string) {
+  const data = demand(s.reviews);
+  const top = data.slice().sort((a, b) => b["sold out"] - a["sold out"])[0];
+  const best = Math.max(...s.log.sold);
+  return (
+    '<div class="feedback">' +
     "<h4>Product demand</h4>" +
     (data.length ? "Most requested · " + goods[data[0].sku].name : "") +
     (top?.["sold out"] ? " · Most sold out · " + goods[top.sku].name : "") +

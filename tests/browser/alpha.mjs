@@ -4,7 +4,7 @@ import { fresh, ticket, totals } from "../../src/game.ts";
 import { hire } from "../../src/team.ts";
 import assert from "node:assert/strict";
 const before = process.argv.includes("--before"),
-  dir = "docs/v08/";
+  dir = "test-results/alpha/";
 const server = await preview({
   build: { outDir: process.env.PETS_DIST || "dist" },
   preview: { port: 4218, strictPort: true },
@@ -36,8 +36,8 @@ try {
   ];
   const url = "http://localhost:4218/oh-pets-cozy-pet-shop/";
   await page.addInitScript((g) => {
-    if (!localStorage.getItem("ohpets.v8"))
-      localStorage.setItem("ohpets.v8", JSON.stringify(g));
+    if (!localStorage.getItem("ohpets.v9"))
+      localStorage.setItem("ohpets.v9", JSON.stringify(g));
   }, g);
   const click = async (id) => {
     await page.waitForSelector("#" + id);
@@ -58,7 +58,7 @@ try {
   await click("continue");
   await page.waitForFunction(
     () =>
-      JSON.parse(localStorage.getItem("ohpets.v8")).queue[0].scan.some(Boolean),
+      JSON.parse(localStorage.getItem("ohpets.v9")).queue[0].scan.some(Boolean),
     null,
     { timeout: 90000 },
   );
@@ -66,11 +66,12 @@ try {
   await click("till");
   await shot("queue");
   await click("back");
-  await click("prices");
+  await click("order");
+  await click("price0");
   await click("raise0");
   await shot("prices");
   const state = () =>
-    page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v8")));
+    page.evaluate(() => JSON.parse(localStorage.getItem("ohpets.v9")));
   assert.equal((await state()).auto[0], false);
   await click("resume");
   await click("edit");

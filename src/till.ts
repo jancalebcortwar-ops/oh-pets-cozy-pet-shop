@@ -85,10 +85,19 @@ export function checkout() {
   trim(pole, 0, 0.836, 0, 0.813, 0.412, 0.101, ink);
   trim(pole, 0, 0.836, -0.06, 0.74, 0.34, 0.027, mint);
   label(pole, 0, 0.85, -0.084, 0.654, 0.185, "Tap & go", ink);
-  const exitBag = node(p);
-  trim(exitBag, 0, 0, 0, 0.464, 0.475, 0.29, milk);
-  paw(exitBag, 0, 0, -0.155, 0.28, pine);
-  exitBag.setEnabled(false);
+  const leaving = new Map<number, N>();
+  const bagPool: N[] = [];
+  function exitBag() {
+    const pooled = bagPool.pop();
+    if (pooled) {
+      pooled.setEnabled(true);
+      return pooled;
+    }
+    const bag = node(p);
+    trim(bag, 0, 0, 0, 0.464, 0.475, 0.29, milk);
+    paw(bag, 0, 0, -0.155, 0.28, pine);
+    return bag;
+  }
   for (let j = -12; j <= 12; j++)
     box(
       p,
@@ -172,22 +181,16 @@ export function checkout() {
     flash = 0,
     thank = 0,
     hand = 0,
-    full = 0,
-    depart = -1;
+    full = 0;
   const slots = new Map<number, N>(),
     flights: { n: N; age: number; start: V }[] = [];
   function refresh(next?: Ticket) {
     if (q !== next) {
       slots.forEach((n) => n.dispose());
       slots.clear();
-      actors.forEach((a) => a.root.setEnabled(false));
+
       q = next;
       if (q) {
-        actors[q.who].root.setEnabled(true);
-        actors[q.who].root.scaling.setAll(1.08);
-        actors[q.who].root.position.set(0, 0, 1);
-        actors[q.who].root.rotation.y = 0;
-        depart = -1;
         hand = 0;
       }
     }
@@ -225,28 +228,52 @@ export function checkout() {
       flash = 0.19;
       refresh(q);
     },
+    leaveView() {
+      for (const bag of leaving.values()) {
+        bag.setEnabled(false);
+        bagPool.push(bag);
+      }
+      leaving.clear();
+      for (const actor of actors) actor.root.setEnabled(false);
+      for (const flight of flights) flight.n.dispose();
+      flights.length = 0;
+      refresh();
+    },
     paid() {
       const id = q?.who;
       thank = 1.3;
       if (q?.drawer) sound(157, 0.21);
       refresh();
       if (id !== undefined) {
-        depart = id;
+        leaving.set(id, exitBag());
         actors[id].root.setEnabled(true);
       }
     },
-    tick(dt: number, t: number, waiting: number[]) {
+    tick(dt: number, t: number, waiting: { id: number; slot: number }[]) {
       actors.forEach((a, id) => {
-        if (id === q?.who || id === depart) return;
-        const j = waiting.indexOf(id);
-        a.root.setEnabled(j >= 0);
-        if (j >= 0) {
-          a.root.scaling.setAll(j === 0 ? 1.26 : 1.15);
-          a.root.position.set(1.48 + j * 1.35, 0, 1.68 + j * 0.58);
-          a.root.rotation.y = 0.32;
-          a.walk(t + id, false);
-          a.reach(0.18);
+        if (leaving.has(id)) return;
+        const slot = id === q?.who ? 0 : waiting.find((w) => w.id === id)?.slot;
+        const root = a.root;
+        if (slot === undefined || slot < 0) {
+          if (root.isEnabled()) root.setEnabled(false);
+          return;
         }
+        const x = slot ? 1.48 + (slot - 1) * 1.35 : 0,
+          z = slot ? 1.68 + (slot - 1) * 0.58 : 1;
+        const size = slot === 0 ? 1.08 : slot === 1 ? 1.26 : 1.15;
+        if (!root.isEnabled()) {
+          root.position.set(x, 0, z);
+          root.scaling.setAll(size);
+          root.setEnabled(true);
+        }
+        const d = Math.hypot(x - root.position.x, z - root.position.z),
+          u = Math.min(1, (dt * 2.6) / Math.max(0.001, d));
+        root.position.x += (x - root.position.x) * u;
+        root.position.z += (z - root.position.z) * u;
+        root.scaling.setAll(root.scaling.x + (size - root.scaling.x) * u);
+        root.rotation.y = slot ? 0.32 : 0;
+        a.walk(t + id, d > 0.03);
+        a.reach(id === q?.who ? (q.scan.every(Boolean) ? 1.42 : 0.55) : 0.18);
       });
       drawer.tick(q, dt);
       updateMonitor(q);
@@ -260,22 +287,18 @@ export function checkout() {
             ((j * 0.184 + (settings.reducedEffects === "On" ? 0 : t * 0.25)) %
               1.472)),
       );
-      if (q) {
-        actors[q.who].walk(t, false);
-        actors[q.who].reach(q.scan.every(Boolean) ? 1.42 : 0.55);
-      }
-      exitBag.setEnabled(depart >= 0);
-
-      if (depart >= 0) {
+      for (const [depart, bag] of leaving) {
         const a = actors[depart];
         a.walk(t, true);
         a.reach(0.82);
-        exitBag.position.set(a.root.position.x + 0.5, 0.98, 0.65);
-        a.root.rotation.y = -1.45;
-        a.root.position.x += dt * 3.8;
-        if (a.root.position.x > 3.5) {
+        bag.position.set(a.root.position.x + 0.5, 0.98, 0.65);
+        a.root.rotation.y = 1.45;
+        a.root.position.x -= dt * 3.8;
+        if (a.root.position.x < -4.5) {
           a.root.setEnabled(false);
-          depart = -1;
+          leaving.delete(depart);
+          bag.setEnabled(false);
+          bagPool.push(bag);
         }
       }
       const finished = q?.scan.every(Boolean);
