@@ -33,6 +33,8 @@ The captures below are from the running Babylon.js production build in Chromium 
 
 | Regular lane | Next customer |
 | --- | --- |
+| ![Employee at the register](cashier.jpg) | ![Taking over with three shoppers in line](long-line.jpg) |
+| ![Cash drawer](drawer.jpg) | ![Shoppers finishing at closing time](closing.jpg) |
 | ![Waiting at the first till](queue.jpg) | ![The next customer at the register](advance.jpg) |
 | ![Express lane](express.jpg) | ![Closing jobs](jobs.jpg) |
 | ![Profitable day with four sales](receipt.jpg) | ![Loss on a day without sales](loss.jpg) |
@@ -50,3 +52,11 @@ Use Node 24. Run `npm ci`, `npm test`, `npx tsc --noEmit` and `npm run build`. S
 ## Save and accounting notes
 
 V0.9 writes its own local game and settings keys. The game retains schema revision 8, including furniture IDs, price snapshots and in-flight transactions. The first V0.9 save creates a copy and leaves older keys intact. Historical totals and reviews come from retained reports. The new cash transaction list records changes from the point of migration. Older transaction timestamps cannot be inferred. A sale recognizes the cost of units actually sold. Paying the supplier affects cash immediately, without a second charge against profit.
+
+## Verification and limitations
+
+- Passed 48 of 48 Node tests, TypeScript checking and the production build. Vite warns about chunk size. The main JavaScript chunk is 1,061 kB minified and 280 kB gzipped.
+- All 15 Chromium browser scripts passed during development. Landscape touch checks covered 873×393, 960×540 and 1280×720. Captures include seeded states for repeatable queue, financial and inventory checks.
+- A real-time 873×393 shift reached 21:00 after 389.77 seconds with 48 visits, two dirt patches and ₱23.40 electricity. That shift used an empty display. Separate checkout tests covered sales, change and four tickets across regular and Express counters.
+- At 960×540 software-rendered Chromium delivered 10.0 animation callbacks per second in the populated shop when run alone and 4.42 with a concurrent browser workload. The preparation sample measured 13.54. These are short callback samples, not device frame rates. One hold interval measured 187.5 ms against a scheduled 125 ms. Verify sustained touch responsiveness and sound levels on physical Android before release.
+- Older saves retain available reports. The transaction log cannot reconstruct unrecorded activity before migration. No physical device was tested.
